@@ -707,73 +707,9 @@ export function LaundryOrdersTrackingView({
                         </button>
                       </div>
 
-                      {/* 3 Tombol Aksi Utama untuk Pengguna Awam + Tahapan Lengkap */}
-                      <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200/80 space-y-2.5">
-                        <p className="text-[11px] font-extrabold text-navy-800">
-                          👇 Klik Tombol di Bawah Sesuai Kondisi Baju Saat Ini:
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onUpdateLaundryStatus(sale.id, "DIPROSES")
-                            }
-                            className={`py-2.5 px-3 rounded-xl border text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
-                              ["DIPROSES", "PENGERINGAN", "PENYETRIKAAN"].includes(
-                                currentStatus
-                              )
-                                ? "bg-sky-600 border-sky-600 text-white shadow-xs"
-                                : "bg-white border-slate-200 text-navy-800 hover:border-sky-400"
-                            }`}
-                          >
-                            <Clock className="w-4 h-4 shrink-0" />
-                            <span>1. Sedang Dicuci / Diproses</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onUpdateLaundryStatus(sale.id, "SIAP_DIAMBIL");
-                              const updated: SaleTransaction = {
-                                ...sale,
-                                laundryStatus: "SIAP_DIAMBIL",
-                              };
-                              handleOpenWhatsApp(updated, "ORDER_READY");
-                            }}
-                            className={`py-2.5 px-3 rounded-xl border text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
-                              currentStatus === "SIAP_DIAMBIL"
-                                ? "bg-emerald-600 border-emerald-600 text-white shadow-xs"
-                                : "bg-emerald-500 hover:bg-emerald-600 border-emerald-500 text-white shadow-xs"
-                            }`}
-                          >
-                            <MessageCircle className="w-4 h-4 shrink-0" />
-                            <span>2. Cucian Selesai &amp; Kabari WA</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (hasRemaining) {
-                                onSettlePayment(sale.id);
-                              }
-                              onUpdateLaundryStatus(sale.id, "SUDAH_DIAMBIL");
-                            }}
-                            className={`py-2.5 px-3 rounded-xl border text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
-                              currentStatus === "SUDAH_DIAMBIL"
-                                ? "bg-navy-800 border-navy-800 text-white shadow-xs"
-                                : "bg-white border-slate-200 text-navy-800 hover:border-navy-800"
-                            }`}
-                          >
-                            <CheckCircle2 className="w-4 h-4 shrink-0" />
-                            <span>
-                              3. Sudah Diambil{" "}
-                              {hasRemaining ? "(+ Lunasi)" : "(Selesai)"}
-                            </span>
-                          </button>
-                        </div>
-
-                        {/* Tahapan Detail Opsional (6 Tahap) */}
-                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1">
+                      {/* 6 Tahapan Status Cucian: Diterima, Dicuci, Pengeringan, Setrika & Packing, Siap Diambil, Sudah Diambil */}
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                           {LAUNDRY_STAGES.map((st, idx) => {
                             const isCurrent = currentStatus === st.id;
                             const isDone = idx < statusMeta.stepIndex;
@@ -784,47 +720,43 @@ export function LaundryOrdersTrackingView({
                                 onClick={() =>
                                   onUpdateLaundryStatus(sale.id, st.id)
                                 }
-                                className={`py-1.5 px-2 rounded-lg border text-[10px] font-bold transition flex items-center justify-center gap-1 ${
+                                className={`py-2.5 px-2.5 rounded-xl border text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
                                   isCurrent
-                                    ? "bg-navy-800 border-navy-800 text-white"
+                                    ? "bg-emerald-500 border-emerald-500 text-white shadow-sm"
                                     : isDone
                                     ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                                    : "bg-white border-slate-200 text-slate-500 hover:bg-slate-50"
+                                    : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                                 }`}
                               >
                                 {isDone && (
-                                  <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                                 )}
                                 <span className="truncate">{st.label}</span>
                               </button>
                             );
                           })}
                         </div>
-                      </div>
 
-                      {/* Quick Action Buttons: Kirim Ulang Nota WA & Cetak Label */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenWhatsApp(sale, "ORDER_RECEIVED")
-                            }
-                            className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition inline-flex items-center gap-1.5"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Kirim Ulang Nota WA</span>
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handlePrintGarmentLabel(sale)}
-                          className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-800 text-xs font-bold transition inline-flex items-center gap-1.5"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span>Cetak Label Pakaian</span>
-                        </button>
+                        {/* Muncul Tombol Chat ke WA Pelanggan Saat Status = Siap Diambil */}
+                        {currentStatus === "SIAP_DIAMBIL" && (
+                          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <p className="text-xs font-extrabold text-emerald-900">
+                              ✨ Cucian sudah selesai! Klik tombol di samping untuk mengabari pelanggan via WhatsApp:
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenWhatsApp(sale, "ORDER_READY")
+                              }
+                              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition inline-flex items-center justify-center gap-2 shrink-0"
+                            >
+                              <MessageCircle className="w-4 h-4" />
+                              <span>
+                                Chat WA Pelanggan ({sale.customerName})
+                              </span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
