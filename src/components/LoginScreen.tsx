@@ -345,23 +345,14 @@ export function LoginScreen({
         {/* Right Login Form Panel */}
         <div className="md:col-span-7 p-7 sm:p-10 flex flex-col justify-between space-y-6 relative">
           <div className="space-y-6">
-            {/* Top Brand Badge & Heading */}
-            <div className="flex flex-col items-center sm:items-start text-center sm:text-left space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center shadow-xs self-center">
-                <img
-                  src="/kelokra-logo.png"
-                  alt="KELOKRA"
-                  className="h-6 w-auto object-contain"
-                />
-              </div>
-              <div className="w-full">
-                <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F2933]">
-                  Masuk ke Akun Anda
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  Akses sistem Kelokra untuk mengelola bisnis Anda.
-                </p>
-              </div>
+            {/* Heading */}
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F2933]">
+                Masuk ke Akun Anda
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Akses sistem Kelokra untuk mengelola bisnis Anda.
+              </p>
             </div>
 
             {externalNotice && (
@@ -487,7 +478,7 @@ export function LoginScreen({
               </a>
 
               <div className="flex items-center gap-2.5">
-                <span className="text-sm font-extrabold text-[#0F2933]">
+                <span className="text-sm font-extrabold text-[#10B981]">
                   Kelokra
                 </span>
                 <span className="h-6 w-px bg-slate-200" />
