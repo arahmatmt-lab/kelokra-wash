@@ -133,14 +133,14 @@ export async function ensureKelokraSchema(): Promise<
       await sql`
         CREATE TABLE IF NOT EXISTS kelokra_wash_platform_meta (
           id TEXT PRIMARY KEY,
-          admin_whatsapp TEXT NOT NULL DEFAULT '',
+          admin_whatsapp TEXT NOT NULL DEFAULT '6285764067575',
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
 
       await sql`
         INSERT INTO kelokra_wash_platform_meta (id, admin_whatsapp)
-        VALUES ('default', '')
+        VALUES ('default', '6285764067575')
         ON CONFLICT (id) DO NOTHING
       `;
 
@@ -302,7 +302,7 @@ export async function getPlatformDataForRole(
   const metaRows = (await sql`
     SELECT admin_whatsapp FROM kelokra_wash_platform_meta WHERE id = 'default' LIMIT 1
   `) as { admin_whatsapp: string }[];
-  const adminWhatsapp = metaRows[0]?.admin_whatsapp || "";
+  const adminWhatsapp = metaRows[0]?.admin_whatsapp || "6285764067575";
 
   if (role === "SUPER_ADMIN") {
     const [accRowsRaw, fbRowsRaw, audRowsRaw] = await Promise.all([

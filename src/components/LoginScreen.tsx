@@ -371,9 +371,32 @@ export function LoginScreen({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-            <span>KELOKRA SaaS Point of Sale</span>
-            <span>Versi 1.1</span>
+          <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <a
+                href="https://wa.me/6285764067575"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-emerald-600 hover:underline"
+              >
+                WA: 085764067575
+              </a>
+              <a
+                href="https://instagram.com/kelokra.web.id"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-emerald-600 hover:underline"
+              >
+                IG: @kelokra.web.id
+              </a>
+              <a
+                href="mailto:kelokra@gmail.com"
+                className="font-bold text-emerald-600 hover:underline"
+              >
+                kelokra@gmail.com
+              </a>
+            </div>
+            <span className="text-slate-400">KELOKRA WASH v1.1</span>
           </div>
         </div>
       </div>

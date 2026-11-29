@@ -148,7 +148,7 @@ export function SaasSettingsAdminView({
   storeSettings,
   auditLogs,
   feedbacks = [],
-  adminWhatsapp = "",
+  adminWhatsapp = "6285764067575",
   onUpdateAdminWhatsapp,
   onCreateAccountsBatch,
   onExtendAccount,
@@ -2065,7 +2065,7 @@ export function SaasSettingsAdminView({
                         Nomor WhatsApp Super Admin (Untuk Perpanjangan Owner)
                       </h3>
                       <p className="text-xs text-slate-600 mt-0.5">
-                        Digunakan untuk tombol <b>Perpanjang via WhatsApp</b> saat masa aktif akun Owner tinggal 7 hari. Gunakan format angka seperti <code>6281234567890</code>.
+                        Digunakan untuk tombol <b>Perpanjang via WhatsApp</b> saat masa aktif akun Owner tinggal 7 hari. Nomor resmi KELOKRA: <code>085764067575</code> (<code>6285764067575</code>).
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -2073,7 +2073,7 @@ export function SaasSettingsAdminView({
                         type="text"
                         value={waAdminDraft}
                         onChange={(e) => setWaAdminDraft(e.target.value)}
-                        placeholder="6281234567890"
+                        placeholder="085764067575"
                         className="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-mono"
                       />
                       <button
@@ -2840,6 +2840,41 @@ export function SaasSettingsAdminView({
             <p className="text-slate-600 text-xs leading-relaxed">
               Transaksi Tunai dapat tetap berjalan saat internet putus dan disinkronkan saat online kembali. Struk mendukung printer thermal 58/80mm dan WhatsApp.
             </p>
+          </div>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-[#0F2933] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+              Kontak & Sosial Media Resmi KELOKRA
+            </p>
+            <p className="text-xs text-slate-300">
+              Hubungi tim layanan resmi KELOKRA untuk konsultasi, perpanjangan paket, atau bantuan teknis:
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
+            <a
+              href="https://wa.me/6285764067575"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white transition"
+            >
+              WhatsApp: 085764067575
+            </a>
+            <a
+              href="https://instagram.com/kelokra.web.id"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-300 border border-white/15 transition"
+            >
+              IG: @kelokra.web.id
+            </a>
+            <a
+              href="mailto:kelokra@gmail.com"
+              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 border border-white/15 transition"
+            >
+              Gmail: kelokra@gmail.com
+            </a>
           </div>
         </div>
       </div>

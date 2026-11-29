@@ -166,7 +166,7 @@ export default function KelokraApp() {
   const [auditLogs, setAuditLogs] =
     useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
   const [feedbacks, setFeedbacks] = useState<DeveloperFeedback[]>([]);
-  const [adminWhatsapp, setAdminWhatsapp] = useState<string>("");
+  const [adminWhatsapp, setAdminWhatsapp] = useState<string>("6285764067575");
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -369,7 +369,9 @@ export default function KelokraApp() {
         ? (data.auditLogs as AuditLogEntry[])
         : [];
       const cloudWa =
-        typeof data.adminWhatsapp === "string" ? data.adminWhatsapp : "";
+        typeof data.adminWhatsapp === "string" && data.adminWhatsapp.trim()
+          ? data.adminWhatsapp
+          : "6285764067575";
 
       // Seamless migration of any local-only accounts created on this device before Neon was connected
       if (role === "SUPER_ADMIN" && localFallback && localFallback.accounts.length > 0) {
@@ -524,7 +526,7 @@ export default function KelokraApp() {
       let loadedAccounts: ManagedAccount[] = INITIAL_MANAGED_ACCOUNTS;
       let loadedAuditLogs: AuditLogEntry[] = INITIAL_AUDIT_LOGS;
       let loadedFeedbacks: DeveloperFeedback[] = [];
-      let loadedAdminWa = "";
+      let loadedAdminWa = "6285764067575";
       let legacyOperational: Record<string, unknown> | null = null;
 
       try {
@@ -578,7 +580,7 @@ export default function KelokraApp() {
           if (Array.isArray(parsed.feedbacks)) {
             loadedFeedbacks = parsed.feedbacks;
           }
-          if (typeof parsed.adminWhatsapp === "string") {
+          if (typeof parsed.adminWhatsapp === "string" && parsed.adminWhatsapp.trim()) {
             loadedAdminWa = parsed.adminWhatsapp;
           }
           if (
@@ -1973,10 +1975,11 @@ export default function KelokraApp() {
   };
 
   const buildWaRenewalUrl = () => {
-    let digits = adminWhatsapp.replace(/\D/g, "");
+    let digits = (adminWhatsapp || "6285764067575").replace(/\D/g, "");
     if (digits.startsWith("0")) {
       digits = `62${digits.slice(1)}`;
     }
+    if (!digits) digits = "6285764067575";
     const storeLabel = activeAccount?.storeName || storeSettings.storeName;
     const expiryLabel = activeAccount
       ? formatDateOnly(activeAccount.expiresAt)
