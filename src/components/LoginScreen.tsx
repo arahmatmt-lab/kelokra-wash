@@ -3,14 +3,15 @@
 import React, { useState, useEffect } from "react";
 import {
   ArrowRight,
-  CheckCircle2,
+  BarChart3,
   Eye,
   EyeOff,
+  Headset,
   Lock,
   ShieldCheck,
-  Sparkles,
   User,
   AlertCircle,
+  Zap,
 } from "lucide-react";
 import { AuthSession, ManagedAccount } from "@/types/nextpos";
 import { getRemainingTimeInfo } from "@/lib/format";
@@ -212,64 +213,155 @@ export function LoginScreen({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 sm:p-6">
-      <div className="max-w-4xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12">
-        {/* Left Deep Navy Brand Panel */}
-        <div className="md:col-span-5 bg-gradient-to-br from-[#0F2933] via-[#133B49] to-emerald-900/90 text-white p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+    <div className="min-h-screen bg-[#F1F5F9] flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      {/* Subtle Brand Background Shapes */}
+      <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-emerald-500/10 blur-2xl" />
+      <div className="pointer-events-none absolute -bottom-28 -left-28 w-[420px] h-[420px] rounded-full bg-[#0F2933]/10 blur-2xl" />
+
+      <div className="max-w-4xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12 relative z-10">
+        {/* Left Deep Navy & Emerald Brand Panel */}
+        <div className="md:col-span-5 bg-gradient-to-br from-[#0F2933] via-[#133B49] to-emerald-900 text-white p-7 sm:p-8 pb-0 sm:pb-0 flex flex-col justify-between relative overflow-hidden">
+          {/* Decorative Corner Rings */}
+          <svg
+            className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 text-emerald-400/15"
+            viewBox="0 0 160 160"
+            fill="none"
+          >
+            <circle cx="120" cy="40" r="35" stroke="currentColor" strokeWidth="6" />
+            <circle cx="120" cy="40" r="55" stroke="currentColor" strokeWidth="6" />
+            <circle cx="120" cy="40" r="75" stroke="currentColor" strokeWidth="6" />
+            <circle cx="120" cy="40" r="95" stroke="currentColor" strokeWidth="6" />
+          </svg>
+
           <div className="space-y-5 z-10">
-            <div className="inline-block bg-white rounded-2xl px-4 py-2.5 shadow-md">
-              <img
-                src="/kelokra-logo.png"
-                alt="KELOKRA Logo"
-                className="h-8 w-auto object-contain"
-              />
+            {/* Official KELOKRA Logo (Unchanged) */}
+            <div className="flex items-center gap-3">
+              <div className="inline-block bg-white rounded-2xl px-4 py-2.5 shadow-md">
+                <img
+                  src="/kelokra-logo.png"
+                  alt="KELOKRA Logo"
+                  className="h-8 w-auto object-contain"
+                />
+              </div>
+              <div className="leading-tight">
+                <p className="text-xs font-semibold text-emerald-300">
+                  Point of Sale System
+                </p>
+              </div>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Sistem Kasir &amp; Manajemen Laundry</span>
+            <div className="space-y-2 pt-1">
+              <h1 className="text-2xl sm:text-[28px] font-extrabold leading-tight tracking-tight">
+                Selamat Datang di
+                <span className="block mt-0.5">
+                  <span className="text-emerald-400">KELOKRA</span> WASH
+                </span>
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
+                Kelola bisnis Anda dengan lebih mudah, cepat dan efisien.
+              </p>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold leading-tight">
-              Selamat Datang di KELOKRA WASH
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Masuk menggunakan akun <b>Super Admin</b>, <b>Owner</b>, atau{" "}
-              <b>Kasir</b> Anda untuk mulai mengelola outlet laundry, jadwal pengambilan, dan notifikasi WhatsApp pelanggan.
-            </p>
-
-            <ul className="space-y-3 pt-2 text-xs sm:text-sm text-slate-200">
-              <li className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Notifikasi Pesanan &amp; Jadwal Ambil ke WA Pemesan</span>
+            <ul className="space-y-3 pt-1 text-xs sm:text-sm text-white font-semibold">
+              <li className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <Zap className="w-4 h-4 text-emerald-300" />
+                </span>
+                <span>Transaksi Cepat</span>
               </li>
-              <li className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Tracking Cucian, Layanan Antar-Jemput &amp; DP</span>
+              <li className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <BarChart3 className="w-4 h-4 text-emerald-300" />
+                </span>
+                <span>Laporan Real-time</span>
               </li>
-              <li className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Kontrol Akses Multi-Role (RBAC) &amp; Enkripsi Aman</span>
+              <li className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                </span>
+                <span>Aman &amp; Terpercaya</span>
               </li>
             </ul>
           </div>
 
-          <div className="pt-8 z-10 text-[11px] text-slate-400 flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>Sesi Login Aman dengan Signed Cookie HttpOnly</span>
+          {/* Bottom POS Monitor & Thermal Receipt Printer Illustration */}
+          <div className="pt-6 z-10 flex justify-center">
+            <svg
+              viewBox="0 0 320 145"
+              className="w-full max-w-[290px] h-auto drop-shadow-lg"
+              fill="none"
+            >
+              {/* Counter base shadow */}
+              <ellipse cx="165" cy="138" rx="145" ry="6" fill="#07151B" fillOpacity="0.55" />
+              {/* Small Potted Plant */}
+              <path
+                d="M52 94C46 82 38 78 38 78C38 78 44 68 53 77C53 64 60 58 60 58C60 58 66 67 63 79C71 71 78 76 78 76C78 76 72 85 64 94H52Z"
+                fill="#10B981"
+              />
+              <rect x="44" y="94" width="28" height="34" rx="6" fill="#E2E8F0" />
+              <rect x="44" y="94" width="28" height="7" rx="3" fill="#CBD5E1" />
+              {/* Cash Drawer Base */}
+              <rect x="92" y="114" width="122" height="22" rx="4" fill="#1E293B" />
+              <rect x="100" y="121" width="106" height="8" rx="2" fill="#0F172A" />
+              {/* Monitor Stand */}
+              <path d="M142 94H164L170 114H136L142 94Z" fill="#334155" />
+              {/* Tilted POS Touchscreen Monitor */}
+              <rect
+                x="96"
+                y="18"
+                width="114"
+                height="78"
+                rx="10"
+                fill="#1E293B"
+                stroke="#475569"
+                strokeWidth="2"
+              />
+              <rect x="104" y="25" width="98" height="64" rx="6" fill="#F8FAFC" />
+              {/* Screen UI Grid */}
+              <rect x="110" y="31" width="22" height="4" rx="2" fill="#10B981" />
+              <rect x="110" y="40" width="24" height="16" rx="3" fill="#E2E8F0" />
+              <rect x="139" y="40" width="24" height="16" rx="3" fill="#E2E8F0" />
+              <rect x="168" y="40" width="24" height="16" rx="3" fill="#E2E8F0" />
+              <rect x="110" y="61" width="24" height="16" rx="3" fill="#E2E8F0" />
+              <rect x="139" y="61" width="24" height="16" rx="3" fill="#E2E8F0" />
+              <rect x="168" y="61" width="28" height="18" rx="4" fill="#10B981" />
+              <circle cx="182" cy="70" r="4" fill="white" />
+              {/* Thermal Receipt Printer */}
+              <path
+                d="M242 52C242 48 245 45 249 45H277C281 45 284 48 284 52V78H242V52Z"
+                fill="#F8FAFC"
+              />
+              <line x1="249" y1="54" x2="275" y2="54" stroke="#94A3B8" strokeWidth="2.5" strokeLinecap="round" />
+              <line x1="249" y1="61" x2="271" y2="61" stroke="#CBD5E1" strokeWidth="2.5" strokeLinecap="round" />
+              <line x1="249" y1="68" x2="277" y2="68" stroke="#94A3B8" strokeWidth="2.5" strokeLinecap="round" />
+              <rect x="228" y="75" width="70" height="60" rx="8" fill="#1E293B" />
+              <rect x="234" y="74" width="58" height="5" rx="2" fill="#0F172A" />
+              <rect x="234" y="96" width="58" height="4" rx="2" fill="#334155" />
+              <circle cx="284" cy="86" r="2.5" fill="#10B981" />
+            </svg>
           </div>
         </div>
 
         {/* Right Login Form Panel */}
-        <div className="md:col-span-7 p-7 sm:p-9 flex flex-col justify-between space-y-6">
+        <div className="md:col-span-7 p-7 sm:p-10 flex flex-col justify-between space-y-6 relative">
           <div className="space-y-6">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F2933]">
-                Masuk ke Akun Anda
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Masukkan username dan password akun yang terdaftar pada sistem.
-              </p>
+            {/* Top Brand Badge & Heading */}
+            <div className="flex flex-col items-center sm:items-start text-center sm:text-left space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center shadow-xs self-center">
+                <img
+                  src="/kelokra-logo.png"
+                  alt="KELOKRA"
+                  className="h-6 w-auto object-contain"
+                />
+              </div>
+              <div className="w-full">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F2933]">
+                  Masuk ke Akun Anda
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                  Akses sistem Kelokra untuk mengelola bisnis Anda.
+                </p>
+              </div>
             </div>
 
             {externalNotice && (
@@ -281,8 +373,9 @@ export function LoginScreen({
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Username
+                <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F2933] mb-1.5">
+                  <User className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Username</span>
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -301,8 +394,9 @@ export function LoginScreen({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Password
+                <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F2933] mb-1.5">
+                  <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Password</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -362,17 +456,49 @@ export function LoginScreen({
               </button>
             </form>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed">
-              <b className="text-[#0F2933]">Catatan Keamanan:</b> Kredensial
-              Super Admin diverifikasi di server (dapat diatur lewat environment
-              variable <code className="bg-slate-200/70 px-1 rounded">SUPER_ADMIN_USERNAME</code>{" "}
-              & <code className="bg-slate-200/70 px-1 rounded">SUPER_ADMIN_PASSWORD</code>{" "}
-              di Vercel). Akun Owner & Kasir dibuat dari panel Super Admin.
+            {/* Version Divider */}
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-px bg-slate-200 flex-1" />
+              <span className="text-[11px] font-semibold text-slate-400">
+                Kelokra WASH v1.0
+              </span>
+              <div className="h-px bg-slate-200 flex-1" />
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {/* Bottom Help & Brand Footer */}
+          <div className="pt-2 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <a
+                href="https://wa.me/6285764067575"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 group"
+              >
+                <span className="w-8 h-8 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0 group-hover:bg-emerald-500 group-hover:text-white transition">
+                  <Headset className="w-4 h-4" />
+                </span>
+                <span className="text-[11px] leading-tight">
+                  <span className="block text-slate-500">Butuh bantuan?</span>
+                  <span className="font-extrabold text-[#0F2933] group-hover:text-emerald-600 transition">
+                    Hubungi tim kami
+                  </span>
+                </span>
+              </a>
+
+              <div className="flex items-center gap-2.5">
+                <span className="text-sm font-extrabold text-[#0F2933]">
+                  Kelokra
+                </span>
+                <span className="h-6 w-px bg-slate-200" />
+                <span className="text-[10px] text-slate-500 leading-tight">
+                  Solusi Kasir Modern
+                  <span className="block">untuk Bisnis Anda</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-center sm:justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">
               <a
                 href="https://wa.me/6285764067575"
                 target="_blank"
@@ -396,7 +522,6 @@ export function LoginScreen({
                 kelokra@gmail.com
               </a>
             </div>
-            <span className="text-slate-400">KELOKRA WASH v1.1</span>
           </div>
         </div>
       </div>
