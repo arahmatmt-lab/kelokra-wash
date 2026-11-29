@@ -343,7 +343,7 @@ export function LoginScreen({
         </div>
 
         {/* Right Login Form Panel */}
-        <div className="md:col-span-7 p-7 sm:p-10 flex flex-col justify-between space-y-6 relative">
+        <div className="md:col-span-7 p-5 sm:p-10 flex flex-col justify-between space-y-6 relative">
           <div className="space-y-6">
             {/* Heading */}
             <div>
@@ -459,17 +459,17 @@ export function LoginScreen({
 
           {/* Bottom Help & Brand Footer */}
           <div className="pt-2 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-nowrap items-center justify-between gap-2">
               <a
                 href="https://wa.me/6285764067575"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 group"
+                className="inline-flex items-center gap-2 sm:gap-2.5 group shrink-0"
               >
-                <span className="w-8 h-8 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0 group-hover:bg-emerald-500 group-hover:text-white transition">
-                  <Headset className="w-4 h-4" />
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0 group-hover:bg-emerald-500 group-hover:text-white transition">
+                  <Headset className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </span>
-                <span className="text-[11px] leading-tight">
+                <span className="text-[10px] sm:text-[11px] leading-tight">
                   <span className="block text-slate-500">Butuh bantuan?</span>
                   <span className="font-extrabold text-[#0F2933] group-hover:text-emerald-600 transition">
                     Hubungi tim kami
@@ -477,12 +477,12 @@ export function LoginScreen({
                 </span>
               </a>
 
-              <div className="flex items-center gap-2.5">
-                <span className="text-sm font-extrabold text-[#10B981]">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <span className="text-xs sm:text-sm font-extrabold text-[#10B981]">
                   Kelokra
                 </span>
-                <span className="h-6 w-px bg-slate-200" />
-                <span className="text-[10px] text-slate-500 leading-tight">
+                <span className="h-6 w-px bg-slate-200 shrink-0" />
+                <span className="text-[9.5px] sm:text-[10px] text-slate-500 leading-tight">
                   Solusi Kasir Modern
                   <span className="block">untuk Bisnis Anda</span>
                 </span>
