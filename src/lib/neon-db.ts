@@ -44,13 +44,37 @@ let cachedSchemaUrl: string | null = null;
 let schemaPromise: Promise<void> | null = null;
 
 export function getDatabaseUrl(): string | null {
-  const url =
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.NEON_DATABASE_URL ||
-    "";
-  const trimmed = url.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  const candidates = [
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.NEON_DATABASE_URL,
+    process.env.STORAGE_DATABASE_URL,
+    process.env.STORAGE_POSTGRES_URL,
+    process.env.STORAGE_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.DATABASE_URL_UNPOOLED,
+    process.env.POSTGRES_URL_NON_POOLING,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim().length > 0) {
+      return candidate.trim();
+    }
+  }
+
+  for (const [key, val] of Object.entries(process.env)) {
+    if (
+      typeof val === "string" &&
+      (key.endsWith("_DATABASE_URL") ||
+        key.endsWith("_POSTGRES_URL") ||
+        key.endsWith("_URL")) &&
+      (val.startsWith("postgres://") || val.startsWith("postgresql://"))
+    ) {
+      return val.trim();
+    }
+  }
+
+  return null;
 }
 
 export function isCloudDatabaseConfigured(): boolean {
@@ -392,6 +416,12 @@ export async function createAccountsBatchInDb(
 ): Promise<void> {
   const sql = await ensureKelokraSchema();
   for (const acc of accounts) {
+    const cleanUsername = acc.username.trim().toLowerCase();
+    // Remove any stale row with the same username but different id before upserting
+    await sql`
+      DELETE FROM kelokra_wash_accounts
+      WHERE LOWER(username) = ${cleanUsername} AND id <> ${acc.id}
+    `;
     await sql`
       INSERT INTO kelokra_wash_accounts (
         id, name, username, password_hash, password_salt, email, role,
@@ -400,7 +430,7 @@ export async function createAccountsBatchInDb(
       ) VALUES (
         ${acc.id},
         ${acc.name},
-        ${acc.username.trim().toLowerCase()},
+        ${cleanUsername},
         ${acc.passwordHash || ""},
         ${acc.passwordSalt || ""},
         ${acc.email || ""},
@@ -416,6 +446,27 @@ export async function createAccountsBatchInDb(
         ${acc.lastLogin || "-"},
         NOW()
       )
+      ON CONFLICT (id) DO UPDATE SET
+        name = EXCLUDED.name,
+        username = EXCLUDED.username,
+        password_hash = CASE
+          WHEN EXCLUDED.password_hash <> '' THEN EXCLUDED.password_hash
+          ELSE kelokra_wash_accounts.password_hash
+        END,
+        password_salt = CASE
+          WHEN EXCLUDED.password_salt <> '' THEN EXCLUDED.password_salt
+          ELSE kelokra_wash_accounts.password_salt
+        END,
+        email = EXCLUDED.email,
+        role = EXCLUDED.role,
+        owner_mode = EXCLUDED.owner_mode,
+        parent_owner_id = EXCLUDED.parent_owner_id,
+        store_name = EXCLUDED.store_name,
+        duration_months = EXCLUDED.duration_months,
+        expires_at = EXCLUDED.expires_at,
+        status = EXCLUDED.status,
+        avatar_color = EXCLUDED.avatar_color,
+        updated_at = NOW()
     `;
   }
 }
@@ -635,7 +686,18 @@ export async function syncBootstrapPlatformToDb(params: {
           ${acc.lastLogin || "-"},
           NOW()
         )
-        ON CONFLICT (id) DO NOTHING
+        ON CONFLICT (username) DO UPDATE SET
+          password_hash = CASE
+            WHEN kelokra_wash_accounts.password_hash = '' AND EXCLUDED.password_hash <> ''
+            THEN EXCLUDED.password_hash
+            ELSE kelokra_wash_accounts.password_hash
+          END,
+          password_salt = CASE
+            WHEN kelokra_wash_accounts.password_salt = '' AND EXCLUDED.password_salt <> ''
+            THEN EXCLUDED.password_salt
+            ELSE kelokra_wash_accounts.password_salt
+          END,
+          updated_at = NOW()
       `;
     }
   }

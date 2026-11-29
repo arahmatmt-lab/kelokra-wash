@@ -307,8 +307,9 @@ export default function KelokraApp() {
     });
   };
 
-  const postCloudPlatform = async (payload: Record<string, unknown>) => {
-    if (!isCloudRef.current) return;
+  const postCloudPlatform = async (
+    payload: Record<string, unknown>
+  ): Promise<boolean> => {
     try {
       const res = await fetch("/api/cloud/platform", {
         method: "POST",
@@ -320,11 +321,21 @@ export default function KelokraApp() {
         if (errData?.error) {
           showToast(errData.error);
         }
-        return;
+        return false;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (data?.cloudConfigured === false || data?.skipped) {
+        return false;
+      }
+      if (!isCloudRef.current) {
+        isCloudRef.current = true;
+        setIsCloudConfigured(true);
       }
       setLastSyncTime(formatShortTime());
+      return true;
     } catch {
       // Keep optimistic local state when offline
+      return false;
     }
   };
 
@@ -343,6 +354,11 @@ export default function KelokraApp() {
       const data = await res.json();
       if (!data?.cloudConfigured) return;
 
+      if (!isCloudRef.current) {
+        isCloudRef.current = true;
+        setIsCloudConfigured(true);
+      }
+
       const cloudAccounts = Array.isArray(data.accounts)
         ? (data.accounts as ManagedAccount[])
         : [];
@@ -355,22 +371,34 @@ export default function KelokraApp() {
       const cloudWa =
         typeof data.adminWhatsapp === "string" ? data.adminWhatsapp : "";
 
-      // One-time seamless migration of local-only accounts created before Neon was attached
-      if (
-        role === "SUPER_ADMIN" &&
-        cloudAccounts.length === 0 &&
-        localFallback &&
-        localFallback.accounts.length > 0
-      ) {
-        await postCloudPlatform({
-          action: "sync_bootstrap",
-          accounts: localFallback.accounts,
-          feedbacks: localFallback.feedbacks,
-          auditLogs: localFallback.auditLogs,
-          adminWhatsapp: localFallback.adminWhatsapp,
-        });
-        setLastSyncTime(formatShortTime());
-        return;
+      // Seamless migration of any local-only accounts created on this device before Neon was connected
+      if (role === "SUPER_ADMIN" && localFallback && localFallback.accounts.length > 0) {
+        const cloudUsernames = new Set(
+          cloudAccounts.map((a) => a.username.trim().toLowerCase())
+        );
+        const unsyncedLocalAccounts = localFallback.accounts.filter(
+          (a) =>
+            a.username &&
+            Boolean(a.passwordHash && a.passwordSalt) &&
+            !cloudUsernames.has(a.username.trim().toLowerCase())
+        );
+
+        if (unsyncedLocalAccounts.length > 0) {
+          await postCloudPlatform({
+            action: "sync_bootstrap",
+            accounts: unsyncedLocalAccounts,
+            feedbacks: localFallback.feedbacks,
+            auditLogs: localFallback.auditLogs,
+            adminWhatsapp: localFallback.adminWhatsapp,
+          });
+          const mergedAccounts = [...unsyncedLocalAccounts, ...cloudAccounts];
+          setAccounts(mergedAccounts);
+          if (cloudFeedbacks.length > 0) setFeedbacks(cloudFeedbacks);
+          if (cloudAuditLogs.length > 0) setAuditLogs(cloudAuditLogs);
+          if (cloudWa) setAdminWhatsapp(cloudWa);
+          setLastSyncTime(formatShortTime());
+          return;
+        }
       }
 
       setAccounts(cloudAccounts);
@@ -1662,9 +1690,9 @@ export default function KelokraApp() {
     }
   };
 
-  const handleCreateAccountsBatch = (newAccounts: ManagedAccount[]) => {
+  const handleCreateAccountsBatch = async (newAccounts: ManagedAccount[]) => {
     setAccounts((prev) => [...newAccounts, ...prev]);
-    void postCloudPlatform({
+    const syncedToCloud = await postCloudPlatform({
       action: "create_accounts_batch",
       accounts: newAccounts,
     });
@@ -1676,7 +1704,13 @@ export default function KelokraApp() {
       "Super Admin",
       `Super Admin membuat akun: ${summaryNames} dengan durasi ${newAccounts[0]?.durationMonths} bulan.`
     );
-    showToast(`Berhasil membuat akun: ${summaryNames}!`);
+    if (syncedToCloud) {
+      showToast(`Berhasil membuat akun & sinkron ke Cloud: ${summaryNames}!`);
+    } else {
+      showToast(
+        `Akun ${summaryNames} dibuat (Mode Lokal). Hubungkan kelokra_db di Vercel agar sinkron antar-HP!`
+      );
+    }
   };
 
   const handleExtendAccount = (accountId: string, addMonths: number) => {
