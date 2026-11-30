@@ -1047,7 +1047,7 @@ export default function KelokraApp() {
       prev.map((prod) => {
         const soldItem = sale.items.find((i) => i.productId === prod.id);
         if (!soldItem) return prod;
-        const isSupply = prod.itemType === "SUPPLY";
+        const isSupply = prod.itemType === "SUPPLY" || prod.itemType === "MATERIAL";
         return {
           ...prod,
           stock: isSupply
@@ -2608,6 +2608,7 @@ export default function KelokraApp() {
               tenantId={currentTenantId}
               userRole={currentRole}
               products={scopedProducts}
+              sales={scopedSales}
               customers={customers}
               storeSettings={storeSettings}
               isOnline={isOnline}
@@ -2677,6 +2678,7 @@ export default function KelokraApp() {
               <LaundryOrdersTrackingView
                 key={`lnd-${currentTenantId}-${activeMenu}`}
                 mode={activeMenu}
+                userRole={currentRole}
                 sales={scopedSales}
                 storeSettings={storeSettings}
                 actorName={currentUserName}
@@ -2685,7 +2687,7 @@ export default function KelokraApp() {
                 onUpdateDeliveryInfo={handleUpdateDeliveryInfo}
                 onUpdateSettings={(next) => {
                   setStoreSettings(next);
-                  showToast("Pengaturan template WhatsApp berhasil disimpan!");
+                  showToast("Pengaturan layanan & WhatsApp berhasil disimpan!");
                 }}
                 onNavigate={setActiveMenu}
               />

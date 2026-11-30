@@ -89,7 +89,12 @@ export function ProductsInventoryView({
   const [prodMinStock, setProdMinStock] = useState(0);
   const [prodUnit, setProdUnit] = useState("kg");
   const [prodImage, setProdImage] = useState("bag");
-  const [prodItemType, setProdItemType] = useState<"SERVICE" | "SUPPLY">("SERVICE");
+  const [prodItemType, setProdItemType] = useState<
+    "SERVICE" | "SUPPLY" | "MATERIAL"
+  >("SERVICE");
+  const [prodDurationUnit, setProdDurationUnit] = useState<"HARI" | "JAM">(
+    "HARI"
+  );
   const [prodDurationDays, setProdDurationDays] = useState<number>(2);
   const [prodMinOrderQty, setProdMinOrderQty] = useState(1);
   const [prodIsExpress, setProdIsExpress] = useState(false);
@@ -200,7 +205,7 @@ export function ProductsInventoryView({
   );
   const [restockEligible, setRestockEligible] = useState(true);
 
-  const openAddProduct = () => {
+  const openAddService = () => {
     if (!canManageServices) return;
     setEditingProduct(null);
     setFormError(null);
@@ -216,7 +221,31 @@ export function ProductsInventoryView({
     setProdUnit("kg");
     setProdImage("bag");
     setProdItemType("SERVICE");
+    setProdDurationUnit("HARI");
     setProdDurationDays(2);
+    setProdMinOrderQty(1);
+    setProdIsExpress(false);
+    setShowProductModal(true);
+  };
+
+  const openAddMaterialSale = () => {
+    if (!canManageServices) return;
+    setEditingProduct(null);
+    setFormError(null);
+    setProdName("");
+    setProdSku(`BHN-${Math.floor(100 + Math.random() * 900)}`);
+    setProdBarcode(`899200310${Math.floor(100 + Math.random() * 899)}`);
+    setProdCategory("Jual Bahan");
+    setManualCategoryInput("");
+    setProdPurchasePrice(15000);
+    setProdSellingPrice(25000);
+    setProdStock(20);
+    setProdMinStock(5);
+    setProdUnit("botol");
+    setProdImage("bag");
+    setProdItemType("MATERIAL");
+    setProdDurationUnit("HARI");
+    setProdDurationDays(1);
     setProdMinOrderQty(1);
     setProdIsExpress(false);
     setShowProductModal(true);
@@ -238,12 +267,20 @@ export function ProductsInventoryView({
     setProdUnit(p.unit);
     setProdImage(p.image || "bag");
     setProdItemType(p.itemType || "SERVICE");
-    const days =
-      p.serviceDurationDays ||
-      (p.serviceDurationHours
-        ? Math.max(1, Math.round(p.serviceDurationHours / 24))
-        : 2);
-    setProdDurationDays(days);
+    const isJam =
+      p.serviceDurationUnit === "JAM" ||
+      (!p.serviceDurationDays &&
+        typeof p.serviceDurationHours === "number" &&
+        p.serviceDurationHours > 0 &&
+        p.serviceDurationHours < 24);
+    setProdDurationUnit(isJam ? "JAM" : "HARI");
+    const durVal = isJam
+      ? Math.max(1, Math.round(p.serviceDurationHours || 1))
+      : p.serviceDurationDays ||
+        (p.serviceDurationHours
+          ? Math.max(1, Math.round(p.serviceDurationHours / 24))
+          : 2);
+    setProdDurationDays(durVal);
     setProdMinOrderQty(p.minOrderQty || 1);
     setProdIsExpress(Boolean(p.isExpress));
     setShowProductModal(true);
@@ -313,7 +350,7 @@ export function ProductsInventoryView({
 
     registerCustomCategory(finalCategory);
 
-    const safeDays = Math.max(1, Math.round(Number(prodDurationDays) || 1));
+    const safeDurVal = Math.max(1, Math.round(Number(prodDurationDays) || 1));
 
     const newProd: Product = {
       id: editingProduct ? editingProduct.id : generateId("prod"),
@@ -337,9 +374,20 @@ export function ProductsInventoryView({
       soldCount: editingProduct ? editingProduct.soldCount : 0,
       isActive: true,
       itemType: prodItemType,
-      serviceDurationDays: prodItemType === "SERVICE" ? safeDays : undefined,
+      serviceDurationUnit:
+        prodItemType === "SERVICE" ? prodDurationUnit : undefined,
+      serviceDurationDays:
+        prodItemType === "SERVICE"
+          ? prodDurationUnit === "HARI"
+            ? safeDurVal
+            : Math.max(1, Math.ceil(safeDurVal / 24))
+          : undefined,
       serviceDurationHours:
-        prodItemType === "SERVICE" ? safeDays * 24 : undefined,
+        prodItemType === "SERVICE"
+          ? prodDurationUnit === "JAM"
+            ? safeDurVal
+            : safeDurVal * 24
+          : undefined,
       minOrderQty:
         prodItemType === "SERVICE"
           ? Math.max(0.5, Number(prodMinOrderQty) || 1)
@@ -515,11 +563,18 @@ export function ProductsInventoryView({
             {canManageServices ? (
               <div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={openAddProduct}
+                  onClick={openAddService}
                   className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Tambah Layanan / Bahan Lengkap</span>
+                  <span>Tambah Layanan</span>
+                </button>
+                <button
+                  onClick={openAddMaterialSale}
+                  className="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-900 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Jual Bahan</span>
                 </button>
               </div>
             ) : (
@@ -528,104 +583,6 @@ export function ProductsInventoryView({
               </span>
             )}
           </div>
-
-          {/* FORM INPUT CEPAT PAKET LAYANAN & BERAPA HARI (KHUSUS OWNER) */}
-          {canManageServices && (
-            <form
-              onSubmit={handleQuickAddPackage}
-              className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-xs sm:text-sm font-extrabold text-navy-800">
-                  + Form Tambah Cepat Paket Layanan Laundry &amp; Estimasi Hari
-                </p>
-                <span className="text-[11px] font-bold text-emerald-700">
-                  Otomatis muncul di pilihan paket Kasir
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                <div className="sm:col-span-4">
-                  <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">
-                    Nama Paket / Layanan *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={quickPkgName}
-                    onChange={(e) => setQuickPkgName(e.target.value)}
-                    placeholder="Contoh: Cuci Setrika Reguler / Express"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-navy-800 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div className="sm:col-span-3">
-                  <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">
-                    Harga per Kg / Satuan (Rp) *
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={quickPkgPrice}
-                    onChange={(e) =>
-                      setQuickPkgPrice(clampNonNegative(Number(e.target.value)))
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-extrabold text-navy-800 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-extrabold text-emerald-800 uppercase mb-1">
-                    Berapa Hari Selesai *
-                  </label>
-                  <div className="flex items-center bg-white border border-emerald-300 rounded-xl px-3 py-2.5">
-                    <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      required
-                      value={quickPkgDays}
-                      onChange={(e) =>
-                        setQuickPkgDays(
-                          Math.max(1, Math.round(Number(e.target.value) || 1))
-                        )
-                      }
-                      className="w-full bg-transparent text-xs sm:text-sm font-extrabold text-navy-800 focus:outline-none"
-                    />
-                    <span className="text-xs font-bold text-emerald-700 ml-1">
-                      Hari
-                    </span>
-                  </div>
-                </div>
-
-                <div className="sm:col-span-1">
-                  <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">
-                    Satuan
-                  </label>
-                  <select
-                    value={quickPkgUnit}
-                    onChange={(e) => setQuickPkgUnit(e.target.value)}
-                    className="w-full px-2 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-navy-800 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="kg">kg</option>
-                    <option value="pcs">pcs</option>
-                    <option value="pasang">pasang</option>
-                    <option value="meter">meter</option>
-                  </select>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-extrabold shadow-xs transition flex items-center justify-center gap-1.5"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Simpan Paket</span>
-                  </button>
-                </div>
-              </div>
-            </form>
-          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-b border-slate-100 pb-4">
             <div className="flex items-center gap-2 overflow-x-auto">
@@ -670,10 +627,9 @@ export function ProductsInventoryView({
               <p className="text-xs text-slate-500 max-w-md mx-auto">
                 {canManageServices ? (
                   <>
-                    Isi form cepat di atas atau klik tombol{" "}
-                    <b>+ Tambah Layanan / Bahan</b> untuk mulai memasukkan paket
-                    layanan laundry, harga per kg, dan estimasi berapa hari
-                    selesai.
+                    Klik tombol <b>+ Tambah Layanan</b> atau <b>+ Jual Bahan</b>{" "}
+                    di atas untuk mulai memasukkan paket layanan laundry (beserta
+                    estimasi hari/jam &amp; minimal kg) atau bahan yang dijual.
                   </>
                 ) : (
                   <>
@@ -684,26 +640,47 @@ export function ProductsInventoryView({
                 )}
               </p>
               {canManageServices && (
-                <button
-                  onClick={openAddProduct}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow-sm transition inline-flex items-center gap-1.5"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Tambah Layanan Pertama</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    onClick={openAddService}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow-sm transition inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Tambah Layanan</span>
+                  </button>
+                  <button
+                    onClick={openAddMaterialSale}
+                    className="px-5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-900 text-white text-xs sm:text-sm font-bold shadow-sm transition inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Jual Bahan</span>
+                  </button>
+                </div>
               )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
               {filteredProducts.map((product) => {
                 const isSupply = product.itemType === "SUPPLY";
-                const isLow = isSupply && product.stock <= product.minStock;
-                const daysCount =
-                  product.serviceDurationDays ||
-                  (product.serviceDurationHours
-                    ? Math.max(1, Math.round(product.serviceDurationHours / 24))
-                    : 2);
-                const durationLabel = `${daysCount} Hari`;
+                const isMaterial = product.itemType === "MATERIAL";
+                const isLow = (isSupply || isMaterial) && product.stock <= product.minStock;
+                const isJam =
+                  product.serviceDurationUnit === "JAM" ||
+                  (!product.serviceDurationDays &&
+                    typeof product.serviceDurationHours === "number" &&
+                    product.serviceDurationHours > 0 &&
+                    product.serviceDurationHours < 24);
+                const durationLabel = isJam
+                  ? `${Math.max(1, Math.round(product.serviceDurationHours || 1))} Jam`
+                  : `${Math.max(
+                      1,
+                      Math.round(
+                        product.serviceDurationDays ||
+                          (product.serviceDurationHours
+                            ? product.serviceDurationHours / 24
+                            : 2)
+                      )
+                    )} Hari`;
                 return (
                   <div
                     key={product.id}
@@ -737,19 +714,22 @@ export function ProductsInventoryView({
                     </div>
 
                     <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                      {isSupply ? (
+                      {isSupply || isMaterial ? (
                         <span
                           className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
                             isLow
                               ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-100 text-slate-700"
+                              : "bg-sky-50 text-sky-700"
                           }`}
                         >
                           Stok Bahan: {product.stock} {product.unit}
                         </span>
                       ) : (
                         <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700">
-                          ⏱ Estimasi: {durationLabel}
+                          ⏱ {durationLabel}
+                          {(product.minOrderQty || 1) > 1
+                            ? ` • Min ${product.minOrderQty} ${product.unit || "kg"}`
+                            : ""}
                         </span>
                       )}
 
@@ -787,7 +767,9 @@ export function ProductsInventoryView({
                 <h3 className="text-lg font-extrabold text-navy-800">
                   {editingProduct
                     ? "Edit Layanan / Item Laundry"
-                    : "Tambah Layanan / Bahan Laundry"}
+                    : prodItemType === "MATERIAL"
+                    ? "Tambah Item Jual Bahan"
+                    : "Tambah Layanan Laundry"}
                 </h3>
                 <button
                   onClick={() => setShowProductModal(false)}
@@ -801,25 +783,42 @@ export function ProductsInventoryView({
                 onSubmit={handleProductSubmit}
                 className="space-y-3.5 text-xs sm:text-sm"
               >
-                {/* Pilihan Tipe Item: Layanan Laundry vs Bahan Baku Inventaris */}
+                {/* Pilihan Tipe Item: Layanan Laundry vs Jual Bahan vs Bahan Baku Stok */}
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Tipe Data
+                    Jenis Item
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setProdItemType("SERVICE");
                         setProdUnit("kg");
                       }}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-extrabold transition ${
+                      className={`py-2 px-2 rounded-xl border text-[11px] font-extrabold transition ${
                         prodItemType === "SERVICE"
                           ? "bg-emerald-50 border-emerald-500 text-emerald-800"
                           : "bg-slate-50 border-slate-200 text-slate-600"
                       }`}
                     >
-                      🧺 Layanan Laundry (Kasir)
+                      🧺 Layanan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProdItemType("MATERIAL");
+                        setProdUnit("botol");
+                        if (!prodCategory || prodCategory === "Paket Laundry") {
+                          setProdCategory("Jual Bahan");
+                        }
+                      }}
+                      className={`py-2 px-2 rounded-xl border text-[11px] font-extrabold transition ${
+                        prodItemType === "MATERIAL"
+                          ? "bg-navy-800 border-navy-800 text-white"
+                          : "bg-slate-50 border-slate-200 text-slate-600"
+                      }`}
+                    >
+                      🛍️ Jual Bahan
                     </button>
                     <button
                       type="button"
@@ -828,13 +827,13 @@ export function ProductsInventoryView({
                         setProdUnit("botol");
                         setProdCategory("Bahan Baku Laundry");
                       }}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-extrabold transition ${
+                      className={`py-2 px-2 rounded-xl border text-[11px] font-extrabold transition ${
                         prodItemType === "SUPPLY"
                           ? "bg-emerald-50 border-emerald-500 text-emerald-800"
                           : "bg-slate-50 border-slate-200 text-slate-600"
                       }`}
                     >
-                      🧴 Bahan Baku Inventaris (Stok)
+                      🧴 Stok Bahan
                     </button>
                   </div>
                 </div>
@@ -975,16 +974,33 @@ export function ProductsInventoryView({
 
                 {prodItemType === "SERVICE" ? (
                   <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block font-bold text-navy-800 text-xs mb-1">
-                          Estimasi Selesai (Berapa Hari) *
+                          Hitungan Waktu
+                        </label>
+                        <select
+                          value={prodDurationUnit}
+                          onChange={(e) =>
+                            setProdDurationUnit(
+                              e.target.value as "HARI" | "JAM"
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-navy-800"
+                        >
+                          <option value="HARI">Hari</option>
+                          <option value="JAM">Jam (Kilat/Express)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-navy-800 text-xs mb-1">
+                          Estimasi Selesai ({prodDurationUnit === "JAM" ? "Jam" : "Hari"}) *
                         </label>
                         <div className="flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2">
                           <input
                             type="number"
                             min={1}
-                            max={30}
+                            max={prodDurationUnit === "JAM" ? 72 : 30}
                             value={prodDurationDays}
                             onChange={(e) =>
                               setProdDurationDays(
@@ -997,16 +1013,13 @@ export function ProductsInventoryView({
                             className="w-full bg-transparent text-xs font-extrabold text-navy-800 focus:outline-none"
                           />
                           <span className="text-xs font-bold text-emerald-700 ml-1">
-                            Hari
+                            {prodDurationUnit === "JAM" ? "Jam" : "Hari"}
                           </span>
                         </div>
-                        <span className="text-[10px] text-slate-500">
-                          Contoh: 1 Hari, 2 Hari, 3 Hari
-                        </span>
                       </div>
                       <div>
                         <label className="block font-bold text-navy-800 text-xs mb-1">
-                          Minimal Order ({prodUnit || "kg"})
+                          Minimal Order ({prodUnit || "kg"}) *
                         </label>
                         <input
                           type="number"

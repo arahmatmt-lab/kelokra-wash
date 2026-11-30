@@ -69,6 +69,7 @@ export const INITIAL_STORE_SETTINGS: StoreSettings = {
     "Lavender Soft",
     "Tanpa Parfum",
   ],
+  pickupDeliveryEnabled: true,
   defaultDeliveryFee: 10000,
   invoicePrefix: "WSH",
   waTemplateOrderReceived: "",

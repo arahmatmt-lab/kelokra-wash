@@ -49,10 +49,11 @@ export interface Product {
   soldCount: number;
   isActive: boolean;
   // Laundry-specific metadata
-  itemType?: "SERVICE" | "SUPPLY"; // SERVICE = Layanan Laundry, SUPPLY = Bahan Baku Inventaris
+  itemType?: "SERVICE" | "SUPPLY" | "MATERIAL"; // SERVICE = Layanan Laundry, SUPPLY = Bahan Baku Inventaris, MATERIAL = Jual Bahan
+  serviceDurationUnit?: "HARI" | "JAM"; // Satuan estimasi pengerjaan
   serviceDurationDays?: number; // Estimasi pengerjaan (berapa hari), misal 1, 2, 3 hari
-  serviceDurationHours?: number; // Estimasi pengerjaan (jam), misal 48 = 2 hari
-  minOrderQty?: number; // Minimal kg / pcs, misal 2 kg
+  serviceDurationHours?: number; // Estimasi pengerjaan (jam), misal 6 jam atau 48 jam
+  minOrderQty?: number; // Minimal kg / pcs, misal 3 kg
   isExpress?: boolean;
 }
 
@@ -82,6 +83,7 @@ export interface DiscountOption {
   name: string;
   type: "NOMINAL" | "PERCENT";
   value: number;
+  validUntil?: string; // Batas Promo (YYYY-MM-DD)
   isActive: boolean;
 }
 
@@ -316,6 +318,7 @@ export interface StoreSettings {
   transferChannels: TransferPaymentChannel[];
   discountOptions?: DiscountOption[];
   // Laundry-specific settings & WhatsApp templates
+  pickupDeliveryEnabled?: boolean; // Saklar ON/OFF layanan Pickup & Delivery oleh Owner
   defaultPerfumes?: string[];
   defaultDeliveryFee?: number;
   invoicePrefix?: string;

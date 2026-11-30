@@ -61,6 +61,7 @@ interface PosViewProps {
   tenantId?: string;
   userRole?: UserRole;
   products: Product[];
+  sales?: SaleTransaction[];
   customers: Customer[];
   storeSettings: StoreSettings;
   isOnline: boolean;
@@ -68,6 +69,31 @@ interface PosViewProps {
   onCompleteSale: (sale: SaleTransaction, autoCustomer?: Customer) => void;
   onNavigate?: (menu: string) => void;
   onLoadStarterServices?: () => void;
+}
+
+function getPkgDurationInfo(pkg: Product): {
+  unit: "HARI" | "JAM";
+  minVal: number;
+  label: string;
+} {
+  const isHours =
+    pkg.serviceDurationUnit === "JAM" ||
+    (!pkg.serviceDurationDays &&
+      typeof pkg.serviceDurationHours === "number" &&
+      pkg.serviceDurationHours > 0 &&
+      pkg.serviceDurationHours < 24);
+  if (isHours) {
+    const hrs = Math.max(1, Math.round(pkg.serviceDurationHours || 1));
+    return { unit: "JAM", minVal: hrs, label: `${hrs} Jam` };
+  }
+  const days = Math.max(
+    1,
+    Math.round(
+      pkg.serviceDurationDays ||
+        (pkg.serviceDurationHours ? pkg.serviceDurationHours / 24 : 2)
+    )
+  );
+  return { unit: "HARI", minVal: days, label: `${days} Hari` };
 }
 
 function getDefaultEstimatedReadyIso(hoursFromNow: number): string {
@@ -84,6 +110,7 @@ export function PosView({
   tenantId = "tenant-kelokra-wash-001",
   userRole = "OWNER",
   products,
+  sales = [],
   customers,
   storeSettings,
   isOnline,
@@ -91,6 +118,7 @@ export function PosView({
   onCompleteSale,
   onNavigate,
 }: PosViewProps) {
+  const isPickupDeliveryActive = storeSettings.pickupDeliveryEnabled !== false;
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("Semua");
 
@@ -106,6 +134,8 @@ export function PosView({
   // Pilihan Paket Layanan & Berapa Kg Baju
   const [selectedPackageId, setSelectedPackageId] = useState<string>("");
   const [weightKgInput, setWeightKgInput] = useState<number>(1);
+  const [durationUnit, setDurationUnit] = useState<"HARI" | "JAM">("HARI");
+  const [durationValueInput, setDurationValueInput] = useState<number>(2);
 
   // Kapan Diambil & Detail Cucian
   const [estimatedReadyAt, setEstimatedReadyAt] = useState<string>(() =>
@@ -138,11 +168,40 @@ export function PosView({
     useState<LaundryPaymentStatus>("LUNAS");
   const [dpAmountInput, setDpAmountInput] = useState<number>(0);
 
-  // Filter hanya layanan laundry (bukan bahan baku inventaris) untuk ditampilkan di katalog kasir
+  // Filter hanya layanan laundry & jual bahan (bukan bahan baku stok internal) untuk ditampilkan di kasir
   const serviceProducts = products.filter((p) => p.itemType !== "SUPPLY");
+  const selectedPackage = serviceProducts.find(
+    (p) => p.id === selectedPackageId
+  );
+  const selectedPkgMinQty =
+    selectedPackage && selectedPackage.itemType !== "MATERIAL"
+      ? Math.max(0.1, selectedPackage.minOrderQty || 1)
+      : 0.1;
+  const selectedPkgDuration = selectedPackage
+    ? getPkgDurationInfo(selectedPackage)
+    : { unit: "HARI" as const, minVal: 1, label: "1 Hari" };
+  const minReadyIso = getDefaultEstimatedReadyIso(
+    selectedPkgDuration.unit === "JAM"
+      ? selectedPkgDuration.minVal
+      : selectedPkgDuration.minVal * 24
+  );
+
+  useEffect(() => {
+    if (!isPickupDeliveryActive && deliveryType !== "AMBIL_SENDIRI") {
+      setDeliveryType("AMBIL_SENDIRI");
+      setDeliveryFeeInput(0);
+    }
+  }, [isPickupDeliveryActive, deliveryType]);
 
   const activeDiscountOptions = (storeSettings.discountOptions || []).filter(
-    (d) => d.isActive
+    (d) => {
+      if (!d.isActive) return false;
+      if (d.validUntil) {
+        const exp = new Date(`${d.validUntil}T23:59:59`).getTime();
+        if (!Number.isNaN(exp) && Date.now() > exp) return false;
+      }
+      return true;
+    }
   );
   const selectedDiscountOption = activeDiscountOptions.find(
     (d) => d.id === selectedDiscountId
@@ -214,11 +273,12 @@ export function PosView({
       setPriority("REGULER");
     }
 
-    const maxHours = cart.reduce((maxH, item) => {
-      const h = item.product.serviceDurationHours || 48;
+    const minHours = cart.reduce((maxH, item) => {
+      const dur = getPkgDurationInfo(item.product);
+      const h = dur.unit === "JAM" ? dur.minVal : dur.minVal * 24;
       return Math.max(maxH, h);
-    }, 6);
-    setEstimatedReadyAt(getDefaultEstimatedReadyIso(maxHours));
+    }, 1);
+    setEstimatedReadyAt(getDefaultEstimatedReadyIso(minHours));
   }, [cart, manualReadyEdited]);
 
   const handleSelectExistingCustomer = (custId: string) => {
@@ -249,35 +309,50 @@ export function PosView({
     const pkg = serviceProducts.find((p) => p.id === pkgId);
     if (!pkg) return;
 
-    const days =
-      pkg.serviceDurationDays ||
-      (pkg.serviceDurationHours
-        ? Math.max(1, Math.round(pkg.serviceDurationHours / 24))
-        : 2);
-    setEstimatedReadyAt(getDefaultEstimatedReadyIso(days * 24));
+    const dur = getPkgDurationInfo(pkg);
+    setDurationUnit(dur.unit);
+    setDurationValueInput(dur.minVal);
+    const hoursFromNow = dur.unit === "JAM" ? dur.minVal : dur.minVal * 24;
+    setEstimatedReadyAt(getDefaultEstimatedReadyIso(hoursFromNow));
     setManualReadyEdited(false);
 
-    const safeKg = weightKgInput > 0 ? weightKgInput : pkg.minOrderQty || 1;
-    if (weightKgInput <= 0) {
-      setWeightKgInput(safeKg);
-    }
+    const minQty =
+      pkg.itemType === "MATERIAL" ? 1 : Math.max(0.1, pkg.minOrderQty || 1);
+    setWeightKgInput(minQty);
 
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === pkg.id);
       if (existing) {
         return prev.map((item) =>
-          item.product.id === pkg.id ? { ...item, quantity: safeKg } : item
+          item.product.id === pkg.id ? { ...item, quantity: minQty } : item
         );
       }
-      return [{ product: pkg, quantity: safeKg, discount: 0 }];
+      return [{ product: pkg, quantity: minQty, discount: 0 }];
     });
   };
 
-  const handleChangeWeightKg = (rawVal: string) => {
+  const handleChangeDurationValue = (rawVal: string) => {
+    const parsed = parseInt(rawVal, 10);
+    const minReq = selectedPackage ? selectedPkgDuration.minVal : 1;
+    const nextVal = Number.isNaN(parsed)
+      ? minReq
+      : Math.max(minReq, parsed);
+    setDurationValueInput(nextVal);
+    const hours = durationUnit === "JAM" ? nextVal : nextVal * 24;
+    setEstimatedReadyAt(getDefaultEstimatedReadyIso(hours));
+    setManualReadyEdited(false);
+  };
+
+  const handleChangeWeightKg = (rawVal: string, enforceMin = false) => {
     const num = parseFloat(rawVal);
-    const nextKg = Number.isNaN(num) || num < 0 ? 0 : Math.round(num * 100) / 100;
+    const minReq = selectedPackage ? selectedPkgMinQty : 0.1;
+    let nextKg = Number.isNaN(num) || num < 0 ? 0 : Math.round(num * 100) / 100;
+    if (enforceMin && nextKg < minReq) {
+      nextKg = minReq;
+    }
     setWeightKgInput(nextKg);
 
+    const effectiveCartQty = Math.max(minReq, nextKg);
     if (selectedPackageId) {
       const pkg = serviceProducts.find((p) => p.id === selectedPackageId);
       if (pkg && nextKg > 0) {
@@ -285,17 +360,20 @@ export function PosView({
           const exists = prev.some((i) => i.product.id === pkg.id);
           if (exists) {
             return prev.map((i) =>
-              i.product.id === pkg.id ? { ...i, quantity: nextKg } : i
+              i.product.id === pkg.id ? { ...i, quantity: effectiveCartQty } : i
             );
           }
-          return [{ product: pkg, quantity: nextKg, discount: 0 }, ...prev];
+          return [
+            { product: pkg, quantity: effectiveCartQty, discount: 0 },
+            ...prev,
+          ];
         });
       }
     } else if (cart.length > 0 && nextKg > 0) {
       const firstId = cart[0].product.id;
       setCart((prev) =>
         prev.map((i) =>
-          i.product.id === firstId ? { ...i, quantity: nextKg } : i
+          i.product.id === firstId ? { ...i, quantity: effectiveCartQty } : i
         )
       );
     }
@@ -375,30 +453,39 @@ export function PosView({
       prev
         .map((item) => {
           if (item.product.id !== productId) return item;
-          const nextQty = Math.round((item.quantity + delta) * 100) / 100;
-          if (nextQty <= 0) return null;
+          const minQty =
+            item.product.itemType === "MATERIAL"
+              ? 1
+              : Math.max(0.1, item.product.minOrderQty || 1);
+          const nextQty = Math.max(
+            minQty,
+            Math.round((item.quantity + delta) * 100) / 100
+          );
+          if (item.product.id === selectedPackageId) {
+            setWeightKgInput(nextQty);
+          }
           return { ...item, quantity: nextQty };
         })
         .filter(Boolean) as CartItem[]
     );
   };
 
-  const setExactQuantity = (productId: string, rawVal: string) => {
+  const setExactQuantity = (productId: string, rawVal: string, enforceMin = false) => {
     const num = parseFloat(rawVal);
-    if (Number.isNaN(num) || num < 0) {
-      setCart((prev) =>
-        prev.map((item) =>
-          item.product.id === productId ? { ...item, quantity: 0 } : item
-        )
-      );
-      return;
-    }
     setCart((prev) =>
-      prev.map((item) =>
-        item.product.id === productId
-          ? { ...item, quantity: Math.round(num * 100) / 100 }
-          : item
-      )
+      prev.map((item) => {
+        if (item.product.id !== productId) return item;
+        const minQty =
+          item.product.itemType === "MATERIAL"
+            ? 1
+            : Math.max(0.1, item.product.minOrderQty || 1);
+        let nextQ = Number.isNaN(num) || num < 0 ? 0 : Math.round(num * 100) / 100;
+        if (enforceMin && nextQ < minQty) nextQ = minQty;
+        if (item.product.id === selectedPackageId) {
+          setWeightKgInput(nextQ);
+        }
+        return { ...item, quantity: nextQ };
+      })
     );
   };
 
@@ -410,6 +497,8 @@ export function PosView({
     setCart([]);
     setSelectedPackageId("");
     setWeightKgInput(1);
+    setDurationUnit("HARI");
+    setDurationValueInput(2);
     setSelectedDiscountId("");
     setSelectedCustomerId("");
     setCustomerName("");
@@ -512,9 +601,26 @@ export function PosView({
     setFormValidationMsg(null);
     if (cart.length === 0 || availableMethods.length === 0) return;
 
-    if (cart.some((i) => i.quantity <= 0)) {
+    for (const item of cart) {
+      const minQty =
+        item.product.itemType === "MATERIAL"
+          ? 1
+          : Math.max(0.1, item.product.minOrderQty || 1);
+      if (item.quantity <= 0 || item.quantity < minQty) {
+        setFormValidationMsg(
+          `Paket "${item.product.name}" memiliki minimal order ${minQty} ${
+            item.product.unit || "kg"
+          }. Tidak dapat diisi kurang dari ${minQty}.`
+        );
+        return;
+      }
+    }
+
+    if (selectedPackage && weightKgInput < selectedPkgMinQty) {
       setFormValidationMsg(
-        "Pastikan berat (kg) atau jumlah item di keranjang lebih dari 0."
+        `Berat untuk paket "${selectedPackage.name}" minimal ${selectedPkgMinQty} ${
+          selectedPackage.unit || "kg"
+        }.`
       );
       return;
     }
@@ -533,9 +639,13 @@ export function PosView({
       return;
     }
 
-    if (deliveryType !== "AMBIL_SENDIRI" && !customerAddress.trim()) {
+    if (
+      isPickupDeliveryActive &&
+      deliveryType !== "AMBIL_SENDIRI" &&
+      !customerAddress.trim()
+    ) {
       setFormValidationMsg(
-        "Untuk layanan Antar / Jemput, mohon isi Alamat Lengkap pelanggan."
+        "Untuk Layanan Antar / Layanan Jemput, mohon isi Alamat Lengkap pelanggan."
       );
       return;
     }
@@ -545,6 +655,17 @@ export function PosView({
         "Mohon tentukan Tanggal & Jam Kapan Diambil / Estimasi Selesai."
       );
       return;
+    }
+
+    if (selectedPackage) {
+      const minIsoMs = new Date(minReadyIso).getTime() - 60 * 1000;
+      const chosenMs = new Date(estimatedReadyAt).getTime();
+      if (!Number.isNaN(minIsoMs) && !Number.isNaN(chosenMs) && chosenMs < minIsoMs) {
+        setFormValidationMsg(
+          `Waktu selesai minimal untuk paket "${selectedPackage.name}" adalah ${selectedPkgDuration.label} (bisa lebih, tidak bisa kurang).`
+        );
+        return;
+      }
     }
 
     setCheckoutError(null);
@@ -813,9 +934,9 @@ export function PosView({
     const safeNotes = escapeHtml(tx.notes || "-");
     const deliveryLabel =
       tx.deliveryType === "DELIVERY"
-        ? "Diantar ke Alamat"
+        ? "Layanan Antar"
         : tx.deliveryType === "PICKUP_DELIVERY"
-        ? "Jemput & Antar"
+        ? "Layanan Jemput"
         : "Ambil di Outlet";
 
     const itemsHtml = tx.items
@@ -1054,127 +1175,113 @@ export function PosView({
             </div>
           </div>
 
-          {/* LANGKAH 2: Pilihan Layanan Ambil / Antar-Jemput & Alamat */}
-          <div className="space-y-3 pt-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold uppercase">
-                Langkah 2
-              </span>
-              <span className="text-xs font-extrabold text-navy-800">
-                Pilih Cara Pengambilan Cucian (Ambil di Toko atau Diantar)
-              </span>
-            </div>
-            <div>
-              <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1.5">
-                Opsi Pengambilan / Layanan Antar-Jemput
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {[
-                  {
-                    id: "AMBIL_SENDIRI" as DeliveryType,
-                    label: "Ambil Sendiri di Outlet",
-                    desc: "Pelanggan ambil di toko",
-                  },
-                  {
-                    id: "DELIVERY" as DeliveryType,
-                    label: "Layanan Antar (Delivery)",
-                    desc: "Diantar ke alamat pemesan",
-                  },
-                  {
-                    id: "PICKUP_DELIVERY" as DeliveryType,
-                    label: "Jemput & Antar",
-                    desc: "Kurir jemput & antar cucian",
-                  },
-                ].map((opt) => {
-                  const active = deliveryType === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleChangeDeliveryType(opt.id)}
-                      className={`p-2.5 rounded-xl border text-left transition flex items-start gap-2.5 ${
-                        active
-                          ? "bg-emerald-50 border-emerald-500 text-emerald-800 ring-1 ring-emerald-500"
-                          : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      <Truck
-                        className={`w-4 h-4 mt-0.5 shrink-0 ${
-                          active ? "text-emerald-600" : "text-slate-400"
-                        }`}
-                      />
-                      <div>
-                        <p className="text-xs font-extrabold leading-tight">
-                          {opt.label}
-                        </p>
-                        <p className="text-[10px] opacity-80 mt-0.5">
-                          {opt.desc}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
+          {/* LANGKAH 2: Pilihan Layanan Ambil / Antar-Jemput & Alamat (Hanya tampil jika Pickup & Delivery ON oleh Owner) */}
+          {isPickupDeliveryActive && (
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold uppercase">
+                  Langkah 2
+                </span>
+                <span className="text-xs font-extrabold text-navy-800">
+                  Pilih Cara Pengambilan Cucian (Ambil di Outlet, Layanan Antar, atau Layanan Jemput)
+                </span>
               </div>
-            </div>
-
-            {/* Input Alamat (Wajib jika Layanan Antar, opsional jika Ambil Sendiri) */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <div
-                className={
-                  deliveryType !== "AMBIL_SENDIRI"
-                    ? "sm:col-span-8"
-                    : "sm:col-span-12"
-                }
-              >
-                <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">
-                  Alamat Pelanggan{" "}
-                  {deliveryType !== "AMBIL_SENDIRI" ? (
-                    <span className="text-rose-500">
-                      * (Wajib untuk Layanan Antar/Jemput)
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 font-normal">
-                      (Opsional jika ambil di outlet)
-                    </span>
-                  )}
+              <div>
+                <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1.5">
+                  Opsi Pengambilan / Layanan Antar-Jemput
                 </label>
-                <div className="relative">
-                  <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                  <input
-                    type="text"
-                    value={customerAddress}
-                    onChange={(e) => setCustomerAddress(e.target.value)}
-                    placeholder="Contoh: Jl. Merdeka No. 45, Blok B2 (Patokan depan minimarket)"
-                    className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium text-navy-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 ${
-                      deliveryType !== "AMBIL_SENDIRI"
-                        ? "bg-emerald-50/40 border-emerald-300"
-                        : "bg-slate-50 border-slate-200"
-                    }`}
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {[
+                    {
+                      id: "AMBIL_SENDIRI" as DeliveryType,
+                      label: "Ambil Sendiri di Outlet",
+                      desc: "Pelanggan ambil di toko",
+                    },
+                    {
+                      id: "DELIVERY" as DeliveryType,
+                      label: "Layanan Antar",
+                      desc: "Diantar ke alamat pemesan",
+                    },
+                    {
+                      id: "PICKUP_DELIVERY" as DeliveryType,
+                      label: "Layanan Jemput",
+                      desc: "Kurir jemput cucian pelanggan",
+                    },
+                  ].map((opt) => {
+                    const active = deliveryType === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleChangeDeliveryType(opt.id)}
+                        className={`p-2.5 rounded-xl border text-left transition flex items-start gap-2.5 ${
+                          active
+                            ? "bg-emerald-50 border-emerald-500 text-emerald-800 ring-1 ring-emerald-500"
+                            : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        <Truck
+                          className={`w-4 h-4 mt-0.5 shrink-0 ${
+                            active ? "text-emerald-600" : "text-slate-400"
+                          }`}
+                        />
+                        <div>
+                          <p className="text-xs font-extrabold leading-tight">
+                            {opt.label}
+                          </p>
+                          <p className="text-[10px] opacity-80 mt-0.5">
+                            {opt.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
+              {/* Input Alamat (HILANG otomatis jika pilih "Ambil Sendiri di Outlet") */}
               {deliveryType !== "AMBIL_SENDIRI" && (
-                <div className="sm:col-span-4">
-                  <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">
-                    Biaya Antar-Jemput (Rp)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
-                    value={deliveryFeeInput}
-                    onChange={(e) =>
-                      setDeliveryFeeInput(
-                        clampNonNegative(Number(e.target.value))
-                      )
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-extrabold text-navy-800 focus:outline-none focus:border-emerald-500"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-8">
+                    <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">
+                      Alamat Pelanggan{" "}
+                      <span className="text-rose-500">
+                        * (Wajib untuk {deliveryType === "DELIVERY" ? "Layanan Antar" : "Layanan Jemput"})
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <input
+                        type="text"
+                        value={customerAddress}
+                        onChange={(e) => setCustomerAddress(e.target.value)}
+                        placeholder="Contoh: Jl. Merdeka No. 45, Blok B2 (Patokan depan minimarket)"
+                        className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border bg-emerald-50/40 border-emerald-300 text-xs sm:text-sm font-medium text-navy-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">
+                      Biaya {deliveryType === "DELIVERY" ? "Antar" : "Jemput"} (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={deliveryFeeInput}
+                      onChange={(e) =>
+                        setDeliveryFeeInput(
+                          clampNonNegative(Number(e.target.value))
+                        )
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-extrabold text-navy-800 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
                 </div>
               )}
             </div>
-          </div>
+          )}
 
           {/* LANGKAH 3: Pilihan Paket Layanan, Berapa Kg Baju, Kapan Diambil, Aroma Parfum, Jumlah Potong & Catatan */}
           <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-3">
@@ -1186,9 +1293,9 @@ export function PosView({
                 Pilih Paket Layanan, Isi Berapa Kg Baju, &amp; Jadwal Selesai
               </span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
               {/* 1. Pilihan Paket Layanan (Dari Layanan yang Diisi Owner) */}
-              <div className="md:col-span-5">
+              <div className="md:col-span-4">
                 <label className="block text-[11px] font-extrabold text-navy-800 uppercase mb-1 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Pilihan Paket Layanan *</span>
@@ -1201,59 +1308,96 @@ export function PosView({
                   <option value="">
                     {serviceProducts.length === 0
                       ? "-- Belum ada paket (Diisi oleh Owner) --"
-                      : "-- Pilih Paket Layanan Laundry --"}
+                      : "-- Pilih Paket Layanan / Bahan --"}
                   </option>
                   {serviceProducts.map((pkg) => {
-                    const days =
-                      pkg.serviceDurationDays ||
-                      (pkg.serviceDurationHours
-                        ? Math.max(1, Math.round(pkg.serviceDurationHours / 24))
-                        : 2);
+                    const dur = getPkgDurationInfo(pkg);
+                    const minQtyTxt =
+                      pkg.itemType !== "MATERIAL" && (pkg.minOrderQty || 1) > 1
+                        ? ` • Min ${pkg.minOrderQty} ${pkg.unit || "kg"}`
+                        : "";
                     return (
                       <option key={pkg.id} value={pkg.id}>
                         {pkg.name} — {formatIDR(pkg.sellingPrice)}/
-                        {pkg.unit || "kg"} ({days} Hari)
+                        {pkg.unit || "kg"} (
+                        {pkg.itemType === "MATERIAL" ? "Jual Bahan" : dur.label}
+                        {minQtyTxt})
                       </option>
                     );
                   })}
                 </select>
               </div>
 
-              {/* 2. Berapa Kg Baju (Input Berat Kg / Satuan) */}
-              <div className="md:col-span-3">
+              {/* 2. Berapa Kg Baju (Tidak Bisa Diisi Kurang Dari Minimal Paket) */}
+              <div className="md:col-span-2">
                 <label className="block text-[11px] font-extrabold text-navy-800 uppercase mb-1">
-                  Berapa Kg Baju *
+                  Berapa {selectedPackage?.unit || "Kg"} *
                 </label>
                 <div className="flex items-center bg-white border border-emerald-300 rounded-xl px-3 py-2">
                   <input
                     type="number"
-                    min={0.1}
-                    step="0.1"
+                    min={selectedPkgMinQty}
+                    step={selectedPackage?.itemType === "MATERIAL" ? "1" : "0.5"}
                     value={weightKgInput || ""}
-                    onChange={(e) => handleChangeWeightKg(e.target.value)}
-                    placeholder="Contoh: 3"
+                    onChange={(e) => handleChangeWeightKg(e.target.value, false)}
+                    onBlur={(e) => handleChangeWeightKg(e.target.value, true)}
+                    placeholder={`Min ${selectedPkgMinQty}`}
+                    className="w-full bg-transparent text-xs sm:text-sm font-extrabold text-navy-800 focus:outline-none"
+                  />
+                  <span className="text-xs font-extrabold text-emerald-700 ml-1">
+                    {selectedPackage?.unit || "Kg"}
+                  </span>
+                </div>
+                {selectedPackage && selectedPackage.itemType !== "MATERIAL" && (
+                  <p className="text-[10px] font-bold text-emerald-700 mt-1">
+                    Min. {selectedPkgMinQty} {selectedPackage.unit || "Kg"}
+                  </p>
+                )}
+              </div>
+
+              {/* 3. Lama Pengerjaan (Otomatis Hari / Jam Sesuai Paket, Minimal Sesuai Paket & Bisa Lebih) */}
+              <div className="md:col-span-3">
+                <label className="block text-[11px] font-extrabold text-navy-800 uppercase mb-1 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>
+                    Lama ({durationUnit === "JAM" ? "Jam" : "Hari"}) *
+                  </span>
+                </label>
+                <div className="flex items-center bg-white border border-emerald-300 rounded-xl px-3 py-2">
+                  <input
+                    type="number"
+                    min={selectedPkgDuration.minVal}
+                    step={1}
+                    value={durationValueInput}
+                    onChange={(e) => handleChangeDurationValue(e.target.value)}
                     className="w-full bg-transparent text-xs sm:text-sm font-extrabold text-navy-800 focus:outline-none"
                   />
                   <span className="text-xs font-extrabold text-emerald-700 ml-1.5">
-                    Kg
+                    {durationUnit === "JAM" ? "Jam" : "Hari"}
                   </span>
                 </div>
+                {selectedPackage && (
+                  <p className="text-[10px] font-bold text-emerald-700 mt-1">
+                    Min. {selectedPkgDuration.label} (bisa lebih)
+                  </p>
+                )}
               </div>
 
-              {/* 3. Kapan Diambil / Estimasi Selesai (Otomatis dari Hari Paket Layanan) */}
-              <div className="md:col-span-4">
-                <label className="block text-[11px] font-extrabold text-navy-800 uppercase mb-1 flex items-center gap-1.5">
+              {/* 4. Kapan Diambil / Estimasi Selesai (Output Tanggal & Jam Otomatis) */}
+              <div className="md:col-span-3">
+                <label className="block text-[11px] font-extrabold text-navy-800 uppercase mb-1 flex items-center gap-1">
                   <CalendarClock className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Kapan Diambil / Selesai *</span>
+                  <span>Kapan Diambil *</span>
                 </label>
                 <input
                   type="datetime-local"
+                  min={selectedPackage ? minReadyIso : undefined}
                   value={estimatedReadyAt}
                   onChange={(e) => {
                     setEstimatedReadyAt(e.target.value);
                     setManualReadyEdited(true);
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-emerald-300 text-xs font-extrabold text-navy-800 focus:outline-none focus:border-emerald-500"
+                  className="w-full px-2.5 py-2 rounded-xl bg-white border border-emerald-300 text-xs font-extrabold text-navy-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
             </div>
@@ -1262,16 +1406,12 @@ export function PosView({
             {serviceProducts.length > 0 && (
               <div className="pt-1">
                 <p className="text-[10px] font-bold text-slate-500 uppercase mb-1.5">
-                  Klik Cepat Paket Layanan:
+                  Klik Cepat Paket Layanan / Bahan:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {serviceProducts.map((pkg) => {
                     const active = selectedPackageId === pkg.id;
-                    const days =
-                      pkg.serviceDurationDays ||
-                      (pkg.serviceDurationHours
-                        ? Math.max(1, Math.round(pkg.serviceDurationHours / 24))
-                        : 2);
+                    const dur = getPkgDurationInfo(pkg);
                     return (
                       <button
                         key={pkg.id}
@@ -1283,8 +1423,17 @@ export function PosView({
                             : "bg-white border-slate-200 text-navy-800 hover:border-emerald-400"
                         }`}
                       >
-                        {pkg.name} ({days} Hari • {formatIDR(pkg.sellingPrice)}/
-                        {pkg.unit || "kg"})
+                        {pkg.name} (
+                        {pkg.itemType === "MATERIAL"
+                          ? "Bahan"
+                          : `${dur.label}${
+                              (pkg.minOrderQty || 1) > 1
+                                ? ` • Min ${pkg.minOrderQty} ${
+                                    pkg.unit || "kg"
+                                  }`
+                                : ""
+                            }`}{" "}
+                        • {formatIDR(pkg.sellingPrice)}/{pkg.unit || "kg"})
                       </button>
                     );
                   })}
@@ -1344,6 +1493,84 @@ export function PosView({
             </div>
           </div>
         </div>
+
+        {/* TABEL PEMESANAN KHUSUS LAYANAN ANTAR / JEMPUT (Hanya muncul saat Pickup & Delivery ON oleh Owner) */}
+        {isPickupDeliveryActive && (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-card space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-emerald-600" />
+                <h3 className="text-sm font-extrabold text-navy-800">
+                  Tabel Pemesanan Layanan Antar / Jemput
+                </h3>
+              </div>
+              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                Hanya Menampilkan Pesanan Antar &amp; Jemput
+              </span>
+            </div>
+
+            {(() => {
+              const pickupDeliveryOrders = sales.filter(
+                (s) =>
+                  s.status === "COMPLETED" &&
+                  (s.deliveryType === "DELIVERY" ||
+                    s.deliveryType === "PICKUP_DELIVERY")
+              );
+              if (pickupDeliveryOrders.length === 0) {
+                return (
+                  <p className="text-xs text-slate-400 py-4 text-center border border-dashed border-slate-200 rounded-xl">
+                    Belum ada pemesanan yang menggunakan Layanan Antar atau Layanan Jemput.
+                  </p>
+                );
+              }
+              return (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
+                        <th className="py-2.5 px-3">No. Nota</th>
+                        <th className="py-2.5 px-3">Pemesan &amp; WA</th>
+                        <th className="py-2.5 px-3">Jenis Layanan</th>
+                        <th className="py-2.5 px-3">Alamat</th>
+                        <th className="py-2.5 px-3 text-right">Ongkir</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pickupDeliveryOrders.slice(0, 10).map((ord) => (
+                        <tr key={ord.id} className="hover:bg-slate-50/80">
+                          <td className="py-2.5 px-3 font-mono font-bold text-navy-800">
+                            {ord.invoiceNumber}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <p className="font-bold text-navy-800">
+                              {ord.customerName}
+                            </p>
+                            <p className="text-[11px] text-emerald-700">
+                              {ord.customerPhone || "-"}
+                            </p>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold text-[11px]">
+                              {ord.deliveryType === "DELIVERY"
+                                ? "Layanan Antar"
+                                : "Layanan Jemput"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 max-w-[200px] truncate">
+                            {ord.customerAddress || "-"}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-bold text-navy-800">
+                            {formatIDR(ord.deliveryFee || 0)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+          </div>
+        )}
       </div>
 
       {/* RIGHT PANEL: Keranjang Cucian, Berat Kg/Satuan, Status Bayar (Lunas/DP/Bayar Nanti), & Checkout WA */}
@@ -1389,11 +1616,11 @@ export function PosView({
                 {customerPhone.trim() || "Belum diisi"}
               </b>{" "}
               •{" "}
-              {deliveryType === "AMBIL_SENDIRI"
-                ? "Ambil di Outlet"
+              {!isPickupDeliveryActive || deliveryType === "AMBIL_SENDIRI"
+                ? "Ambil Sendiri di Outlet"
                 : deliveryType === "DELIVERY"
-                ? "Antar ke Alamat"
-                : "Jemput & Antar"}
+                ? "Layanan Antar"
+                : "Layanan Jemput"}
             </p>
             {customerAddress.trim() && (
               <p className="text-[11px] text-slate-600 truncate">
@@ -1454,11 +1681,26 @@ export function PosView({
                         <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
                           <input
                             type="number"
-                            min={0.1}
+                            min={
+                              item.product.itemType === "MATERIAL"
+                                ? 1
+                                : Math.max(0.1, item.product.minOrderQty || 1)
+                            }
                             step={item.product.unit === "kg" ? "0.1" : "1"}
                             value={item.quantity}
                             onChange={(e) =>
-                              setExactQuantity(item.product.id, e.target.value)
+                              setExactQuantity(
+                                item.product.id,
+                                e.target.value,
+                                false
+                              )
+                            }
+                            onBlur={(e) =>
+                              setExactQuantity(
+                                item.product.id,
+                                e.target.value,
+                                true
+                              )
                             }
                             className="w-14 text-center bg-transparent text-xs font-extrabold text-navy-800 focus:outline-none"
                           />
@@ -1791,8 +2033,8 @@ export function PosView({
                   {deliveryType === "AMBIL_SENDIRI"
                     ? "Ambil Sendiri di Outlet"
                     : deliveryType === "DELIVERY"
-                    ? "Diantar ke Alamat (Delivery)"
-                    : "Jemput & Antar"}
+                    ? "Layanan Antar"
+                    : "Layanan Jemput"}
                 </span>
               </div>
               {customerAddress && (
@@ -2076,9 +2318,9 @@ export function PosView({
                 <span className="text-slate-500">Pengambilan:</span>
                 <span className="font-bold text-navy-800">
                   {completedReceipt.deliveryType === "DELIVERY"
-                    ? "Diantar ke Alamat"
+                    ? "Layanan Antar"
                     : completedReceipt.deliveryType === "PICKUP_DELIVERY"
-                    ? "Jemput & Antar"
+                    ? "Layanan Jemput"
                     : "Ambil di Outlet"}
                 </span>
               </div>

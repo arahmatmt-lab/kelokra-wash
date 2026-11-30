@@ -666,9 +666,9 @@ export function DashboardView({
                       </td>
                       <td className="py-3 px-3 text-xs text-slate-600">
                         {tx.deliveryType === "DELIVERY"
-                          ? "Antar ke Alamat"
+                          ? "Layanan Antar"
                           : tx.deliveryType === "PICKUP_DELIVERY"
-                          ? "Jemput & Antar"
+                          ? "Layanan Jemput"
                           : "Ambil di Outlet"}
                       </td>
                     </tr>

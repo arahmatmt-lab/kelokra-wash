@@ -153,9 +153,9 @@ export function buildLaundryWhatsappMessage(
 
   const deliveryLabel =
     sale.deliveryType === "DELIVERY"
-      ? "Diantar ke Alamat (Delivery)"
+      ? "Layanan Antar (Delivery)"
       : sale.deliveryType === "PICKUP_DELIVERY"
-      ? "Jemput & Antar (Pickup & Delivery)"
+      ? "Layanan Jemput"
       : "Ambil Sendiri di Outlet";
 
   const paymentStatusLabel =

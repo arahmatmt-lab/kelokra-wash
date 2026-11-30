@@ -28,6 +28,7 @@ import {
   LaundryOrderStatus,
   SaleTransaction,
   StoreSettings,
+  UserRole,
 } from "@/types/nextpos";
 import {
   buildCustomerWaUrl,
@@ -40,6 +41,7 @@ import { escapeHtml } from "@/lib/security";
 
 interface LaundryOrdersTrackingViewProps {
   mode: "orders" | "pickup-delivery" | "whatsapp-center";
+  userRole?: UserRole;
   sales: SaleTransaction[];
   storeSettings: StoreSettings;
   actorName: string;
@@ -78,6 +80,7 @@ const DELIVERY_STAGES: { id: DeliveryTrackingStatus; label: string }[] = [
 
 export function LaundryOrdersTrackingView({
   mode,
+  userRole = "OWNER",
   sales,
   storeSettings,
   actorName,
@@ -484,9 +487,9 @@ export function LaundryOrdersTrackingView({
                     </p>
                     <p className="text-sm font-extrabold text-navy-800 mt-0.5">
                       {portalMatchedSale.deliveryType === "DELIVERY"
-                        ? "Diantar ke Alamat"
+                        ? "Layanan Antar"
                         : portalMatchedSale.deliveryType === "PICKUP_DELIVERY"
-                        ? "Jemput & Antar"
+                        ? "Layanan Jemput"
                         : "Ambil Sendiri di Outlet"}
                     </p>
                   </div>
@@ -613,7 +616,7 @@ export function LaundryOrdersTrackingView({
                                   <Truck className="w-3 h-3" />
                                   {sale.deliveryType === "DELIVERY"
                                     ? "Layanan Antar"
-                                    : "Jemput & Antar"}
+                                    : "Layanan Jemput"}
                                 </span>
                               )}
                           </div>
@@ -815,9 +818,11 @@ export function LaundryOrdersTrackingView({
   }
 
   // ============================================================================
-  // MODE 2: MENU K — PICKUP & DELIVERY (LAYANAN JEMPUT & ANTAR CUCIAN)
+  // MODE 2: MENU K — PICKUP & DELIVERY (LAYANAN ANTAR / JEMPUT DENGAN SAKLAR ON/OFF)
   // ============================================================================
   if (mode === "pickup-delivery") {
+    const isPickupEnabled = storeSettings.pickupDeliveryEnabled !== false;
+    const isOwner = userRole !== "CASHIER";
     const deliverySales = activeSales.filter(
       (s) =>
         s.deliveryType === "DELIVERY" ||
@@ -831,37 +836,80 @@ export function LaundryOrdersTrackingView({
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold mb-1.5">
               <Truck className="w-3.5 h-3.5" />
-              <span>Manajemen Kurir &amp; Antar-Jemput Cucian</span>
+              <span>Manajemen Kurir &amp; Layanan Antar / Jemput</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-navy-800">
               Pickup &amp; Delivery Laundry
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              Pantau alamat penjemputan &amp; pengantaran pelanggan, penugasan kurir, dan hubungi pelanggan langsung via WhatsApp.
+              Aktifkan atau matikan fitur Layanan Antar / Jemput sesuai operasional outlet Anda.
             </p>
           </div>
 
-          {onNavigate && (
+          <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="text-right">
+              <p className="text-xs font-extrabold text-navy-800">
+                Status Layanan Antar / Jemput
+              </p>
+              <p
+                className={`text-[11px] font-bold ${
+                  isPickupEnabled ? "text-emerald-600" : "text-slate-500"
+                }`}
+              >
+                {isPickupEnabled
+                  ? "ON — Aktif di Transaksi Laundry"
+                  : "OFF — Disembunyikan dari Transaksi Laundry"}
+              </p>
+            </div>
             <button
-              onClick={() => onNavigate("pos")}
-              className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-extrabold shadow-xs transition"
+              type="button"
+              role="switch"
+              disabled={!isOwner}
+              aria-checked={isPickupEnabled}
+              onClick={() => {
+                if (!isOwner) return;
+                onUpdateSettings({
+                  ...storeSettings,
+                  pickupDeliveryEnabled: !isPickupEnabled,
+                });
+              }}
+              className={`w-14 h-8 rounded-full transition p-1 flex items-center shrink-0 ${
+                isPickupEnabled
+                  ? "bg-emerald-500 justify-end"
+                  : "bg-slate-300 justify-start"
+              } ${!isOwner ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
             >
-              + Buat Pesanan Antar-Jemput
+              <span className="w-6 h-6 rounded-full bg-white shadow-xs" />
             </button>
-          )}
+          </div>
         </div>
 
-        {deliverySales.length === 0 ? (
+        {!isPickupEnabled ? (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center space-y-3 shadow-card">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <Truck className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-extrabold text-navy-800">
+              Fitur Pickup &amp; Delivery Sedang Dimatikan (OFF)
+            </p>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Saat dimatikan, pilihan layanan antar/jemput dan alamat pelanggan
+              disembunyikan dari menu <b>Transaksi Laundry</b>. Aktifkan saklar
+              di pojok kanan atas jika outlet Anda melayani antar atau jemput
+              cucian.
+            </p>
+          </div>
+        ) : deliverySales.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center space-y-3 shadow-card">
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
               <Truck className="w-6 h-6" />
             </div>
             <p className="text-sm font-extrabold text-navy-800">
-              Belum Ada Pesanan Layanan Antar-Jemput
+              Belum Ada Pesanan Layanan Antar atau Layanan Jemput
             </p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Saat membuat transaksi di menu <b>Transaksi Laundry</b>, pilih opsi{" "}
-              <b>Layanan Antar (Delivery)</b> atau <b>Jemput &amp; Antar</b> dan masukkan alamat pelanggan.
+              Pesanan yang dibuat menggunakan opsi <b>Layanan Antar</b> atau{" "}
+              <b>Layanan Jemput</b> di kasir akan muncul di sini.
             </p>
           </div>
         ) : (
@@ -881,7 +929,7 @@ export function LaundryOrdersTrackingView({
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold">
                           {sale.deliveryType === "PICKUP_DELIVERY"
-                            ? "Jemput & Antar"
+                            ? "Layanan Jemput"
                             : "Layanan Antar"}
                         </span>
                         <span className="text-xs font-bold text-slate-500">

@@ -193,6 +193,7 @@ export function SaasSettingsAdminView({
   const [discName, setDiscName] = useState("");
   const [discType, setDiscType] = useState<"NOMINAL" | "PERCENT">("NOMINAL");
   const [discValue, setDiscValue] = useState<number>(5000);
+  const [discValidUntil, setDiscValidUntil] = useState<string>("");
   const [discError, setDiscError] = useState<string | null>(null);
 
   // Super Admin Account Creation Modal
@@ -1095,6 +1096,7 @@ export function SaasSettingsAdminView({
       name: cleanName,
       type: discType,
       value: numericVal,
+      validUntil: discValidUntil.trim() || undefined,
       isActive: true,
     };
 
@@ -1104,6 +1106,7 @@ export function SaasSettingsAdminView({
     });
     setDiscName("");
     setDiscValue(discType === "PERCENT" ? 10 : 5000);
+    setDiscValidUntil("");
   };
 
   const handleToggleDiscountOption = (id: string) => {
@@ -1133,7 +1136,7 @@ export function SaasSettingsAdminView({
           <span>Tambah Opsi Diskon / Voucher Baru</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Nama Diskon / Promo
@@ -1182,6 +1185,21 @@ export function SaasSettingsAdminView({
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:border-emerald-500"
             />
           </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Batas Promo (Berlaku s/d)
+            </label>
+            <input
+              type="date"
+              value={discValidUntil}
+              onChange={(e) => setDiscValidUntil(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-bold text-navy-800 focus:outline-none focus:border-emerald-500"
+            />
+            <span className="text-[10px] text-slate-400 mt-0.5 block">
+              Kosongkan jika tanpa batas tanggal
+            </span>
+          </div>
         </div>
 
         {discError && (
@@ -1196,7 +1214,7 @@ export function SaasSettingsAdminView({
             className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition"
           >
             <Plus className="w-4 h-4" />
-            <span>Simpan Diskon ke POS Kasir</span>
+            <span>Simpan Diskon</span>
           </button>
         </div>
       </form>
@@ -1207,33 +1225,51 @@ export function SaasSettingsAdminView({
         </h3>
         {discountOptions.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
-            Belum ada diskon yang diinput Owner. Tambahkan di atas agar muncul pada pilihan diskon di menu POS Kasir.
+            Belum ada diskon yang diinput Owner. Tambahkan di atas agar muncul pada pilihan diskon di menu Transaksi Laundry.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {discountOptions.map((d) => (
+            {discountOptions.map((d) => {
+              const isExpired =
+                Boolean(d.validUntil) &&
+                new Date(`${d.validUntil}T23:59:59`).getTime() < Date.now();
+              return (
               <div
                 key={d.id}
                 className="p-4 rounded-2xl border border-slate-200/80 bg-white flex items-center justify-between gap-3"
               >
                 <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-extrabold text-navy-800">
                       {d.name}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        d.isActive
+                        isExpired
+                          ? "bg-rose-50 text-rose-700"
+                          : d.isActive
                           ? "bg-emerald-50 text-emerald-700"
                           : "bg-slate-100 text-slate-500"
                       }`}
                     >
-                      {d.isActive ? "Aktif di POS" : "Nonaktif"}
+                      {isExpired
+                        ? "Melewati Batas Promo"
+                        : d.isActive
+                        ? "Aktif di POS"
+                        : "Nonaktif"}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-rose-600">
                     Potongan:{" "}
                     {d.type === "PERCENT" ? `${d.value}%` : formatIDR(d.value)}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Batas Promo:{" "}
+                    <b>
+                      {d.validUntil
+                        ? formatDateOnly(d.validUntil)
+                        : "Tanpa Batas Waktu"}
+                    </b>
                   </p>
                 </div>
 
@@ -1259,7 +1295,8 @@ export function SaasSettingsAdminView({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -2797,59 +2834,251 @@ export function SaasSettingsAdminView({
   }
 
   // ============================================================================
-  // MODE: BANTUAN
+  // MODE: BANTUAN — PANDUAN LENGKAP PENGGUNAAN KELOKRA WASH (OWNER & KASIR)
   // ============================================================================
   if (mode === "help") {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-card space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-            <HelpCircle className="w-6 h-6" />
+      <div className="space-y-6">
+        {/* Header Pusat Bantuan */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-card space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                <HelpCircle className="w-6 h-6" />
+              </div>
+              <div>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-extrabold uppercase">
+                  Dokumentasi Resmi KELOKRA WASH
+                </span>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-navy-800 mt-0.5">
+                  Panduan Lengkap Penggunaan Sistem Kasir Laundry
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500">
+                  Pelajari alur lengkap setup awal Owner, operasional harian Kasir, tracking 6 tahap, notifikasi WhatsApp, hingga cetak nota &amp; laporan keuangan.
+                </p>
+              </div>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-extrabold text-navy-800">
-              Pusat Bantuan KELOKRA
-            </h1>
-            <p className="text-xs text-slate-500">
-              Panduan cepat manajemen akun Super Admin, metode pembayaran Owner, dan kasir POS
+
+          {/* 0. Urutan Setup Awal Outlet Baru */}
+          <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0F2933] via-[#133B49] to-emerald-900 text-white space-y-3">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+              Urutan Setup Awal (5 Menit Siap Pakai)
             </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+              {[
+                {
+                  step: "Langkah 1",
+                  title: "Isi Profil Outlet",
+                  desc: "Buka Pengaturan -> Umum untuk isi Nama Outlet, Alamat, & No. WA untuk dicetak di nota.",
+                },
+                {
+                  step: "Langkah 2",
+                  title: "Atur Pembayaran",
+                  desc: "Buka Metode Pembayaran untuk upload gambar QRIS toko & tambah rekening M-Banking/E-Wallet.",
+                },
+                {
+                  step: "Langkah 3",
+                  title: "Tambah Layanan",
+                  desc: "Buka Pesanan & Layanan -> Layanan & Harga -> klik Tambah Layanan (isi tarif/kg, Hari/Jam, Min. Kg).",
+                },
+                {
+                  step: "Langkah 4",
+                  title: "Atur Antar/Jemput",
+                  desc: "Buka Pickup & Delivery -> nyalakan (ON) jika melayani Antar/Jemput, atau matikan (OFF) jika ambil di outlet.",
+                },
+                {
+                  step: "Langkah 5",
+                  title: "Mulai Transaksi",
+                  desc: "Buka Transaksi Laundry -> input pemesan & No. WA -> nota + estimasi selesai otomatis masuk WA!",
+                },
+              ].map((s) => (
+                <div
+                  key={s.step}
+                  className="p-3.5 rounded-xl bg-white/10 border border-white/15 space-y-1"
+                >
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-500 text-white text-[10px] font-extrabold">
+                    {s.step}
+                  </span>
+                  <p className="font-extrabold text-sm pt-1">{s.title}</p>
+                  <p className="text-[11px] text-slate-200 leading-relaxed">
+                    {s.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
-          <div className="p-5 rounded-2xl border border-slate-200/80 space-y-2">
-            <h3 className="font-extrabold text-navy-800">
-              1. Membuat Akun Owner & Kasir (Super Admin)
-            </h3>
-            <p className="text-slate-600 text-xs leading-relaxed">
-              Buka menu <b>Super Admin</b> untuk membuat akun <b>Owner</b> atau <b>Kasir</b> beserta durasi aktifnya (berapa bulan atau 1 tahun), lengkap dengan hitungan sisa waktu.
-            </p>
+        {/* Bagian A: Panduan Lengkap Role OWNER */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-card space-y-4">
+          <div className="border-b border-slate-100 pb-3">
+            <span className="px-2.5 py-0.5 rounded-full bg-navy-800 text-white text-[10px] font-extrabold uppercase">
+              Bagian A — Khusus Pemilik Usaha (Owner)
+            </span>
+            <h2 className="text-lg font-extrabold text-navy-800 mt-1">
+              Panduan Pengelolaan Outlet &amp; Kontrol Bisnis (Owner)
+            </h2>
           </div>
-          <div className="p-5 rounded-2xl border border-slate-200/80 space-y-2">
-            <h3 className="font-extrabold text-navy-800">
-              2. Mengatur QRIS & Rekening Bank (Owner)
-            </h3>
-            <p className="text-slate-600 text-xs leading-relaxed">
-              Buka menu <b>Metode Pembayaran</b> di role Owner untuk mengaktifkan QRIS, mengupload gambar QRIS toko, serta menambahkan nomor rekening bank (M-Banking) atau E-Wallet.
-            </p>
-          </div>
-          <div className="p-5 rounded-2xl border border-slate-200/80 space-y-2">
-            <h3 className="font-extrabold text-navy-800">
-              3. Cetak Struk & Mode Offline PWA
-            </h3>
-            <p className="text-slate-600 text-xs leading-relaxed">
-              Transaksi Tunai dapat tetap berjalan saat internet putus dan disinkronkan saat online kembali. Struk mendukung printer thermal 58/80mm dan WhatsApp.
-            </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <h3 className="text-sm font-extrabold text-navy-800">
+                1. Layanan &amp; Harga + Jual Bahan
+              </h3>
+              <ul className="space-y-1.5 text-slate-600 leading-relaxed list-disc pl-4">
+                <li>
+                  Buka menu <b>Pesanan &amp; Layanan</b> lalu klik tab{" "}
+                  <b>Layanan &amp; Harga</b>.
+                </li>
+                <li>
+                  Klik <b>+ Tambah Layanan</b> untuk mengisi paket laundry (misal:
+                  Cuci Komplit Reguler, Cuci Express 6 Jam, Bed Cover).
+                </li>
+                <li>
+                  Pilih <b>Hitungan Waktu (Hari atau Jam)</b>, isi <b>Minimal Order (Kg/Pcs)</b> (misal minimal 3 Kg), harga modal/HPP, dan harga jual.
+                </li>
+                <li>
+                  Klik <b>+ Jual Bahan</b> apabila outlet Anda juga menjual barang fisik seperti deterjen botol, pewangi, atau plastik ke pelanggan.
+                </li>
+                <li>
+                  <i>Catatan Keamanan:</i> Role <b>Kasir</b> tidak dapat menambah, mengubah harga, atau menghapus paket.
+                </li>
+              </ul>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <h3 className="text-sm font-extrabold text-navy-800">
+                2. Saklar ON / OFF Pickup &amp; Delivery
+              </h3>
+              <ul className="space-y-1.5 text-slate-600 leading-relaxed list-disc pl-4">
+                <li>
+                  Buka menu <b>Pickup &amp; Delivery</b> di sidebar kiri.
+                </li>
+                <li>
+                  Tersedia saklar <b>ON / OFF</b> di pojok kanan atas untuk mengaktifkan atau mematikan fitur antar-jemput.
+                </li>
+                <li>
+                  Jika dimatikan (<b>OFF</b>), form alamat &amp; opsi antar-jemput akan disembunyikan otomatis dari layar kasir <b>Transaksi Laundry</b>.
+                </li>
+                <li>
+                  Jika dinyalakan (<b>ON</b>), kasir bisa memilih <b>Layanan Antar</b> atau <b>Layanan Jemput</b>, menugaskan kurir, dan memperbarui status pengiriman.
+                </li>
+              </ul>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <h3 className="text-sm font-extrabold text-navy-800">
+                3. Diskon &amp; Batas Promo + Metode Pembayaran
+              </h3>
+              <ul className="space-y-1.5 text-slate-600 leading-relaxed list-disc pl-4">
+                <li>
+                  Buka menu <b>Diskon &amp; Promo</b> untuk membuat voucher potongan Rupiah atau Persen (%). Isi kolom <b>Batas Promo</b> agar diskon otomatis tidak aktif setelah tanggal berakhirnya lewat.
+                </li>
+                <li>
+                  Buka menu <b>Metode Pembayaran</b> untuk mengaktifkan Tunai, upload gambar <b>QRIS resmi outlet</b>, dan menambah daftar <b>Rekening Bank / E-Wallet</b>.
+                </li>
+              </ul>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <h3 className="text-sm font-extrabold text-navy-800">
+                4. Inventaris Bahan, Keuangan &amp; Laporan Laba
+              </h3>
+              <ul className="space-y-1.5 text-slate-600 leading-relaxed list-disc pl-4">
+                <li>
+                  Menu <b>Inventaris Bahan</b> dipakai untuk memantau stok deterjen, parfum, plastik, &amp; gas LPG, mencatat belanja supplier (PO), serta penyesuaian stok (opname).
+                </li>
+                <li>
+                  Menu <b>Keuangan</b> mencatat pengeluaran operasional (listrik, air, gaji karyawan, sewa ruko) dan Shift Uang Laci Kasir.
+                </li>
+                <li>
+                  Menu <b>Laporan</b> (khusus Owner) menampilkan total omzet, HPP, <b>Laba Bersih</b>, performa per kasir, serta ekspor ke <b>Excel (.CSV)</b> dan <b>Cetak PDF</b>.
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
 
+        {/* Bagian B: Panduan Lengkap Role KASIR */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-card space-y-4">
+          <div className="border-b border-slate-100 pb-3">
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold uppercase">
+              Bagian B — Operasional Harian (Kasir &amp; Owner)
+            </span>
+            <h2 className="text-lg font-extrabold text-navy-800 mt-1">
+              Panduan Transaksi Kasir, Tracking 6 Tahap &amp; Notifikasi WhatsApp
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+              <h3 className="text-sm font-extrabold text-navy-800">
+                1. Langkah 1 – 4 Transaksi Laundry
+              </h3>
+              <ul className="space-y-1.5 text-slate-700 leading-relaxed list-disc pl-4">
+                <li>
+                  <b>Langkah 1:</b> Isi Nama Pelanggan &amp; No. HP/WhatsApp (atau pilih dari pelanggan lama).
+                </li>
+                <li>
+                  <b>Langkah 2 (jika Antar/Jemput ON):</b> Pilih <b>Ambil Sendiri di Outlet</b> (form alamat otomatis hilang), <b>Layanan Antar</b>, atau <b>Layanan Jemput</b>.
+                </li>
+                <li>
+                  <b>Langkah 3:</b> Pilih Paket Layanan, isi Berat Kg / Jumlah (tidak bisa kurang dari minimal paket), cek Lama Pengerjaan (Hari/Jam) dan Kapan Diambil, pilih Parfum &amp; Catatan.
+                </li>
+                <li>
+                  <b>Langkah 4:</b> Pilih status bayar (<b>Lunas Sekarang</b>, <b>Bayar DP</b>, atau <b>Bayar Saat Ambil</b>), pilih Tunai/QRIS/Transfer, lalu klik <b>Proses Pesanan &amp; Kirim WA</b>.
+                </li>
+              </ul>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+              <h3 className="text-sm font-extrabold text-navy-800">
+                2. Tracking 6 Tahap &amp; Chat WA Selesai
+              </h3>
+              <ul className="space-y-1.5 text-slate-700 leading-relaxed list-disc pl-4">
+                <li>
+                  Buka menu <b>Pesanan &amp; Layanan</b> (tab <b>Pesanan &amp; Tracking</b>).
+                </li>
+                <li>
+                  Perbarui kondisi cucian secara berurutan dengan 1 klik tombol: <b>Diterima → Dicuci → Pengeringan → Setrika &amp; Packing → Siap Diambil → Sudah Diambil</b>.
+                </li>
+                <li>
+                  Saat status diklik <b>Siap Diambil</b>, tombol hijau <b>Chat WA Pelanggan</b> otomatis muncul agar kasir langsung mengabari pelanggan bahwa bajunya sudah selesai!
+                </li>
+                <li>
+                  Jika pelanggan masih berstatus <b>DP / Belum Bayar</b>, gunakan tombol kuning <b>Lunasi</b> saat pakaian diambil.
+                </li>
+              </ul>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+              <h3 className="text-sm font-extrabold text-navy-800">
+                3. Nota Thermal, Offline PWA &amp; Keamanan Akun
+              </h3>
+              <ul className="space-y-1.5 text-slate-700 leading-relaxed list-disc pl-4">
+                <li>
+                  Setelah checkout, Anda dapat langsung mencetak nota ukuran <b>58mm / 80mm</b> atau mengirim rincian lengkap nota ke WhatsApp pelanggan.
+                </li>
+                <li>
+                  Jika koneksi internet terputus, transaksi tetap bisa disimpan di <b>Mode Offline PWA</b> dan disinkronkan kembali ke Cloud Neon lewat tombol <b>Sync</b> di sidebar kiri bawah.
+                </li>
+                <li>
+                  Gunakan menu <b>Daftar Akun &amp; Karyawan</b> (khusus Owner) untuk mengubah kata sandi Kasir maupun kata sandi Owner (verifikasi OTP Gmail).
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        {/* Bagian C: Kontak Resmi KELOKRA */}
         <div className="p-5 rounded-2xl bg-[#0F2933] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
-              Kontak & Sosial Media Resmi KELOKRA
+              Kontak &amp; Sosial Media Resmi KELOKRA
             </p>
             <p className="text-xs text-slate-300">
-              Hubungi tim layanan resmi KELOKRA untuk konsultasi, perpanjangan paket, atau bantuan teknis:
+              Butuh bantuan setup outlet, penambahan akun kasir, atau perpanjangan paket? Hubungi tim resmi kami:
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
