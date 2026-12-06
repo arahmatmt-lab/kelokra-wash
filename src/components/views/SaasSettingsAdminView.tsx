@@ -46,9 +46,11 @@ import {
   UserRole,
 } from "@/types/nextpos";
 import {
+  addDaysToIso,
   addMonthsToIso,
   formatDateOnly,
   formatIDR,
+  formatSubscriptionDuration,
   generateId,
   getRemainingTimeInfo,
 } from "@/lib/format";
@@ -80,7 +82,7 @@ interface SaasSettingsAdminViewProps {
   adminWhatsapp?: string;
   onUpdateAdminWhatsapp?: (wa: string) => void;
   onCreateAccountsBatch: (newAccounts: ManagedAccount[]) => void;
-  onExtendAccount: (accountId: string, addMonths: number) => void;
+  onExtendAccount: (accountId: string, addMonths: number, addDays?: number) => void;
   onToggleAccountStatus: (accountId: string) => void;
   onDeleteAccount: (accountId: string) => void;
   onResetAccountPassword?: (
@@ -207,6 +209,8 @@ export function SaasSettingsAdminView({
   const [accPassword, setAccPassword] = useState("");
   const [accEmail, setAccEmail] = useState("");
   const [accDurationMonths, setAccDurationMonths] = useState<number>(12); // default 1 tahun (12 bulan)
+  const [accDurationUnit, setAccDurationUnit] = useState<"DAYS" | "MONTHS">("MONTHS");
+  const [accDurationDays, setAccDurationDays] = useState<number>(25);
   const [cashierDrafts, setCashierDrafts] = useState<
     { name: string; username: string; password: string }[]
   >([{ name: "", username: "", password: "" }]);
@@ -3135,6 +3139,8 @@ export function SaasSettingsAdminView({
     setAccPassword("");
     setAccEmail("");
     setAccDurationMonths(12);
+    setAccDurationUnit("MONTHS");
+    setAccDurationDays(25);
     setCashierDrafts([{ name: "", username: "", password: "" }]);
     const owners = accounts.filter((a) => a.role === "OWNER");
     setSelectedParentOwnerId(owners.length === 1 ? owners[0].id : "");
@@ -3165,8 +3171,16 @@ export function SaasSettingsAdminView({
     }
 
     const nowIso = new Date().toISOString();
-    const months = Math.min(120, clampPositiveInt(Number(accDurationMonths), 1));
-    const expiresIso = addMonthsToIso(nowIso, months);
+    const isDaysMode = accDurationUnit === "DAYS";
+    const safeDays = isDaysMode
+      ? Math.min(365, clampPositiveInt(Number(accDurationDays), 25))
+      : 0;
+    const months = isDaysMode
+      ? 0
+      : Math.min(120, clampPositiveInt(Number(accDurationMonths), 1));
+    const expiresIso = isDaysMode
+      ? addDaysToIso(nowIso, safeDays)
+      : addMonthsToIso(nowIso, months);
     const storeLabel = accStoreName.trim() || storeSettings.storeName;
 
     setIsCreatingAccounts(true);
@@ -3571,14 +3585,14 @@ export function SaasSettingsAdminView({
                         <td className="py-3.5 px-3 text-xs font-bold">
                           <span
                             className={`px-2.5 py-1 rounded-lg ${
-                              isYearly
+                              acc.durationMonths === 0
+                                ? "bg-amber-500 text-white"
+                                : isYearly
                                 ? "bg-emerald-500 text-white"
                                 : "bg-sky-500 text-white"
                             }`}
                           >
-                            {isYearly
-                              ? `Tahunan (${acc.durationMonths} Bln)`
-                              : `Bulanan (${acc.durationMonths} Bln)`}
+                            {formatSubscriptionDuration(acc.durationMonths, true)}
                           </span>
                         </td>
                         <td className="py-3.5 px-3">
@@ -3819,9 +3833,23 @@ export function SaasSettingsAdminView({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Tentukan Masa Aktif Akun (Berapa Bulan / Setahun)
+                  Tentukan Masa Aktif Akun (Hari / Bulan / Setahun)
                 </label>
-                <div className="grid grid-cols-4 gap-2 mb-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccDurationUnit("DAYS");
+                      setAccDurationDays(25);
+                    }}
+                    className={`py-2 rounded-xl border text-xs font-bold transition ${
+                      accDurationUnit === "DAYS" && accDurationDays === 25
+                        ? "bg-amber-500 text-white border-amber-500"
+                        : "bg-slate-50 border-slate-200 text-navy-800 hover:border-amber-400"
+                    }`}
+                  >
+                    25 Hari
+                  </button>
                   {[
                     { label: "1 Bulan", val: 1 },
                     { label: "3 Bulan", val: 3 },
@@ -3831,9 +3859,12 @@ export function SaasSettingsAdminView({
                     <button
                       key={preset.val}
                       type="button"
-                      onClick={() => setAccDurationMonths(preset.val)}
+                      onClick={() => {
+                        setAccDurationUnit("MONTHS");
+                        setAccDurationMonths(preset.val);
+                      }}
                       className={`py-2 rounded-xl border text-xs font-bold transition ${
-                        accDurationMonths === preset.val
+                        accDurationUnit === "MONTHS" && accDurationMonths === preset.val
                           ? "bg-emerald-500 text-white border-emerald-500"
                           : "bg-slate-50 border-slate-200 text-navy-800 hover:border-emerald-400"
                       }`}
@@ -3842,28 +3873,63 @@ export function SaasSettingsAdminView({
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="number"
                     min={1}
-                    max={120}
+                    max={accDurationUnit === "DAYS" ? 365 : 120}
                     required
-                    value={accDurationMonths}
-                    onChange={(e) =>
-                      setAccDurationMonths(
-                        Math.min(120, clampPositiveInt(Number(e.target.value), 1))
-                      )
-                    }
-                    className="w-28 px-3.5 py-2 rounded-xl border border-slate-200 font-bold text-center"
+                    value={accDurationUnit === "DAYS" ? accDurationDays : accDurationMonths}
+                    onChange={(e) => {
+                      if (accDurationUnit === "DAYS") {
+                        setAccDurationDays(
+                          Math.min(365, clampPositiveInt(Number(e.target.value), 1))
+                        );
+                      } else {
+                        setAccDurationMonths(
+                          Math.min(120, clampPositiveInt(Number(e.target.value), 1))
+                        );
+                      }
+                    }}
+                    className="w-24 px-3 py-2 rounded-xl border border-slate-200 font-bold text-center"
                   />
+                  <div className="inline-flex rounded-xl border border-slate-200 bg-white overflow-hidden text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setAccDurationUnit("DAYS")}
+                      className={`px-3 py-2 transition ${
+                        accDurationUnit === "DAYS"
+                          ? "bg-amber-500 text-white"
+                          : "text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      Hari
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAccDurationUnit("MONTHS")}
+                      className={`px-3 py-2 transition ${
+                        accDurationUnit === "MONTHS"
+                          ? "bg-emerald-500 text-white"
+                          : "text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      Bulan
+                    </button>
+                  </div>
                   <span className="text-xs font-semibold text-slate-600">
-                    Bulan • Aktif hingga{" "}
+                    • Aktif hingga{" "}
                     <b className="text-emerald-700">
                       {formatDateOnly(
-                        addMonthsToIso(
-                          new Date().toISOString(),
-                          Math.max(1, accDurationMonths || 1)
-                        )
+                        accDurationUnit === "DAYS"
+                          ? addDaysToIso(
+                              new Date().toISOString(),
+                              Math.max(1, accDurationDays || 25)
+                            )
+                          : addMonthsToIso(
+                              new Date().toISOString(),
+                              Math.max(1, accDurationMonths || 1)
+                            )
                       )}
                     </b>
                   </span>

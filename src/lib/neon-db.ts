@@ -229,7 +229,12 @@ export function mapAccountRow(row: DbAccountRow): ManagedAccount {
       : {}),
     ...(row.parent_owner_id ? { parentOwnerId: row.parent_owner_id } : {}),
     storeName: row.store_name || "",
-    durationMonths: Number(row.duration_months) || 1,
+    durationMonths:
+      row.duration_months !== null &&
+      row.duration_months !== undefined &&
+      Number.isFinite(Number(row.duration_months))
+        ? Math.max(0, Number(row.duration_months))
+        : 1,
     createdAt: row.created_at,
     expiresAt: row.expires_at,
     status: row.status === "NONAKTIF" ? "NONAKTIF" : "AKTIF",
@@ -438,7 +443,7 @@ export async function createAccountsBatchInDb(
         ${acc.ownerMode || null},
         ${acc.parentOwnerId || null},
         ${acc.storeName || ""},
-        ${Number(acc.durationMonths) || 1},
+        ${Number.isFinite(Number(acc.durationMonths)) ? Math.max(0, Number(acc.durationMonths)) : 1},
         ${acc.createdAt},
         ${acc.expiresAt},
         ${acc.status || "AKTIF"},
@@ -477,14 +482,24 @@ export async function extendAccountInDb(
   newExpiresAt: string
 ): Promise<void> {
   const sql = await ensureKelokraSchema();
-  await sql`
-    UPDATE kelokra_wash_accounts
-    SET duration_months = duration_months + ${addMonths},
-        expires_at = ${newExpiresAt},
-        status = 'AKTIF',
-        updated_at = NOW()
-    WHERE id = ${accountId}
-  `;
+  if (addMonths > 0) {
+    await sql`
+      UPDATE kelokra_wash_accounts
+      SET duration_months = duration_months + ${addMonths},
+          expires_at = ${newExpiresAt},
+          status = 'AKTIF',
+          updated_at = NOW()
+      WHERE id = ${accountId}
+    `;
+  } else {
+    await sql`
+      UPDATE kelokra_wash_accounts
+      SET expires_at = ${newExpiresAt},
+          status = 'AKTIF',
+          updated_at = NOW()
+      WHERE id = ${accountId}
+    `;
+  }
 }
 
 export async function toggleAccountStatusInDb(

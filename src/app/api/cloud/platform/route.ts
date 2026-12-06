@@ -29,6 +29,12 @@ function addMonthsIso(baseIso: string, addMonths: number): string {
   return d.toISOString();
 }
 
+function addDaysIso(baseIso: string, addDays: number): string {
+  const d = new Date(baseIso);
+  d.setDate(d.getDate() + addDays);
+  return d.toISOString();
+}
+
 export async function GET(req: NextRequest) {
   const cloudConfigured = isCloudDatabaseConfigured();
   if (!cloudConfigured) {
@@ -110,7 +116,13 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
         const accountId = String(body.accountId || "");
-        const addMonths = Math.max(1, Math.min(120, Number(body.addMonths) || 1));
+        const rawDays = Number(body.addDays);
+        const addDays =
+          Number.isFinite(rawDays) && rawDays > 0
+            ? Math.min(365, Math.round(rawDays))
+            : 0;
+        const addMonths =
+          addDays > 0 ? 0 : Math.max(1, Math.min(120, Number(body.addMonths) || 1));
         const existing = await findAccountById(accountId);
         if (!existing) {
           return NextResponse.json({ error: "Akun tidak ditemukan." }, { status: 404 });
@@ -119,7 +131,8 @@ export async function POST(req: NextRequest) {
           Date.parse(existing.expires_at) > Date.now()
             ? existing.expires_at
             : new Date().toISOString();
-        const newExpiresAt = addMonthsIso(base, addMonths);
+        const newExpiresAt =
+          addDays > 0 ? addDaysIso(base, addDays) : addMonthsIso(base, addMonths);
         await extendAccountInDb(accountId, addMonths, newExpiresAt);
         return NextResponse.json({ success: true, expiresAt: newExpiresAt });
       }

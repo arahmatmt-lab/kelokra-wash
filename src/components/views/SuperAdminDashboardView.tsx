@@ -17,7 +17,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { DeveloperFeedback, ManagedAccount } from "@/types/nextpos";
-import { formatDateOnly, getRemainingTimeInfo } from "@/lib/format";
+import {
+  formatDateOnly,
+  formatSubscriptionDuration,
+  getRemainingTimeInfo,
+} from "@/lib/format";
 import { StoreAccountDetailModal } from "@/components/StoreAccountDetailModal";
 
 interface SuperAdminDashboardViewProps {
@@ -26,7 +30,7 @@ interface SuperAdminDashboardViewProps {
   feedbacks?: DeveloperFeedback[];
   onNavigate: (menu: string) => void;
   onCreateAccountsBatch: (newAccounts: ManagedAccount[]) => void;
-  onExtendAccount: (accountId: string, addMonths: number) => void;
+  onExtendAccount: (accountId: string, addMonths: number, addDays?: number) => void;
   onToggleAccountStatus: (accountId: string) => void;
   onDeleteAccount: (accountId: string) => void;
   onResetAccountPassword?: (
@@ -107,7 +111,7 @@ export function SuperAdminDashboardView({
     monthlySignups[0]
   );
 
-  // Grafik 2: Perbandingan Langganan Bulanan (< 12 bulan) vs Tahunan (>= 12 bulan)
+  // Grafik 2: Perbandingan Langganan Bulanan (< 12 bulan, termasuk Trial 25 Hari) vs Tahunan (>= 12 bulan)
   const monthlyDurationOwners = ownerAccounts.filter(
     (a) => a.durationMonths < 12
   );
@@ -115,6 +119,9 @@ export function SuperAdminDashboardView({
     (a) => a.durationMonths >= 12
   );
 
+  const countTrial25Days = ownerAccounts.filter(
+    (a) => a.durationMonths === 0
+  ).length;
   const count1Month = ownerAccounts.filter(
     (a) => a.durationMonths === 1
   ).length;
@@ -385,7 +392,13 @@ export function SuperAdminDashboardView({
             </div>
 
             {/* Breakdown Pills */}
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+              <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs">
+                <p className="text-amber-700 font-semibold">Trial 25 Hari</p>
+                <p className="font-extrabold text-amber-700 text-sm mt-0.5">
+                  {countTrial25Days} Toko
+                </p>
+              </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
                 <p className="text-slate-500">Durasi 1 Bulan</p>
                 <p className="font-extrabold text-navy-800 text-sm mt-0.5">
@@ -488,14 +501,14 @@ export function SuperAdminDashboardView({
                       <td className="py-3 px-3 text-xs font-bold">
                         <span
                           className={`px-2.5 py-1 rounded-lg ${
-                            isYearly
+                            acc.durationMonths === 0
+                              ? "bg-amber-500 text-white"
+                              : isYearly
                               ? "bg-emerald-500 text-white"
                               : "bg-sky-500 text-white"
                           }`}
                         >
-                          {isYearly
-                            ? `Tahunan (${acc.durationMonths} Bln)`
-                            : `Bulanan (${acc.durationMonths} Bln)`}
+                          {formatSubscriptionDuration(acc.durationMonths, true)}
                         </span>
                       </td>
                       <td className="py-3 px-3">

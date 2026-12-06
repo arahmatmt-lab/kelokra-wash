@@ -66,6 +66,7 @@ import {
   INITIAL_SUPPLIERS,
 } from "@/lib/initial-data";
 import {
+  addDaysToIso,
   addMonthsToIso,
   formatDateOnly,
   formatIDR,
@@ -1701,10 +1702,14 @@ export default function KelokraApp() {
     const summaryNames = newAccounts
       .map((a) => `${a.role === "OWNER" ? "Owner" : "Kasir"} (${a.name})`)
       .join(" + ");
+    const durLabel =
+      newAccounts[0]?.durationMonths === 0
+        ? "25 hari (Free Trial)"
+        : `${newAccounts[0]?.durationMonths} bulan`;
     appendAudit(
       "ACCOUNTS_CREATED",
       "Super Admin",
-      `Super Admin membuat akun: ${summaryNames} dengan durasi ${newAccounts[0]?.durationMonths} bulan.`
+      `Super Admin membuat akun: ${summaryNames} dengan durasi ${durLabel}.`
     );
     if (syncedToCloud) {
       showToast(`Berhasil membuat akun & sinkron ke Cloud: ${summaryNames}!`);
@@ -1715,7 +1720,13 @@ export default function KelokraApp() {
     }
   };
 
-  const handleExtendAccount = (accountId: string, addMonths: number) => {
+  const handleExtendAccount = (
+    accountId: string,
+    addMonths: number,
+    addDays?: number
+  ) => {
+    const isAddDays = Number(addDays) > 0;
+    const daysToAdd = Number(addDays) || 0;
     setAccounts((prev) =>
       prev.map((a) => {
         if (a.id !== accountId) return a;
@@ -1725,8 +1736,10 @@ export default function KelokraApp() {
             : new Date().toISOString();
         return {
           ...a,
-          durationMonths: a.durationMonths + addMonths,
-          expiresAt: addMonthsToIso(base, addMonths),
+          durationMonths: isAddDays ? a.durationMonths : a.durationMonths + addMonths,
+          expiresAt: isAddDays
+            ? addDaysToIso(base, daysToAdd)
+            : addMonthsToIso(base, addMonths),
           status: "AKTIF",
         };
       })
@@ -1734,14 +1747,16 @@ export default function KelokraApp() {
     void postCloudPlatform({
       action: "extend_account",
       accountId,
-      addMonths,
+      addMonths: isAddDays ? 0 : addMonths,
+      addDays: isAddDays ? daysToAdd : 0,
     });
+    const extendText = isAddDays ? `+${daysToAdd} hari` : `+${addMonths} bulan`;
     appendAudit(
       "ACCOUNT_EXTENDED",
       "Super Admin",
-      `Super Admin memperpanjang masa aktif akun selama +${addMonths} bulan.`
+      `Super Admin memperpanjang masa aktif akun selama ${extendText}.`
     );
-    showToast(`Masa aktif akun diperpanjang +${addMonths} bulan!`);
+    showToast(`Masa aktif akun diperpanjang ${extendText}!`);
   };
 
   const handleToggleAccountStatus = (accountId: string) => {

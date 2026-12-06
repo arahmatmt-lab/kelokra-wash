@@ -306,6 +306,34 @@ export function buildCustomerWaUrl(
     : `https://wa.me/?text=${encoded}`;
 }
 
+export function addDaysToIso(baseIso: string, days: number): string {
+  const date = new Date(baseIso);
+  if (Number.isNaN(date.getTime())) {
+    const now = new Date();
+    now.setDate(now.getDate() + days);
+    return now.toISOString();
+  }
+  date.setDate(date.getDate() + days);
+  return date.toISOString();
+}
+
+export function formatSubscriptionDuration(
+  durationMonths: number,
+  compact = false
+): string {
+  if (durationMonths === 0) {
+    return compact ? "Trial 25 Hari" : "25 Hari (Free Trial)";
+  }
+  if (durationMonths >= 12) {
+    return compact
+      ? `Tahunan (${durationMonths} Bln)`
+      : durationMonths === 12
+      ? "1 Tahun (12 Bulan)"
+      : `${durationMonths} Bulan`;
+  }
+  return compact ? `Bulanan (${durationMonths} Bln)` : `${durationMonths} Bulan`;
+}
+
 export function addMonthsToIso(baseIso: string, months: number): string {
   const date = new Date(baseIso);
   if (Number.isNaN(date.getTime())) {

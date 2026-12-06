@@ -18,6 +18,7 @@ import {
 import { ManagedAccount } from "@/types/nextpos";
 import {
   formatDateOnly,
+  formatSubscriptionDuration,
   generateId,
   getRemainingTimeInfo,
 } from "@/lib/format";
@@ -32,7 +33,7 @@ interface StoreAccountDetailModalProps {
   allAccounts: ManagedAccount[];
   onClose: () => void;
   onCreateAccountsBatch: (newAccounts: ManagedAccount[]) => void;
-  onExtendAccount: (accountId: string, addMonths: number) => void;
+  onExtendAccount: (accountId: string, addMonths: number, addDays?: number) => void;
   onToggleAccountStatus: (accountId: string) => void;
   onDeleteAccount: (accountId: string) => void;
   onResetAccountPassword?: (
@@ -91,6 +92,8 @@ export function StoreAccountDetailModal({
   // Inline Extend Modal state
   const [extendTarget, setExtendTarget] = useState<ManagedAccount | null>(null);
   const [extendMonths, setExtendMonths] = useState<number>(1);
+  const [extendUnit, setExtendUnit] = useState<"DAYS" | "MONTHS">("MONTHS");
+  const [extendDays, setExtendDays] = useState<number>(25);
 
   // Inline Edit Account state
   const [editTarget, setEditTarget] = useState<ManagedAccount | null>(null);
@@ -487,9 +490,7 @@ export function StoreAccountDetailModal({
                     </td>
                     <td className="py-3.5 px-3 text-xs">
                       <p className="font-bold text-navy-800">
-                        {acc.durationMonths === 12
-                          ? "1 Tahun (12 Bulan)"
-                          : `${acc.durationMonths} Bulan`}
+                        {formatSubscriptionDuration(acc.durationMonths)}
                       </p>
                       <p className="text-[11px] text-slate-400">
                         s/d {formatDateOnly(acc.expiresAt)}
@@ -755,6 +756,20 @@ export function StoreAccountDetailModal({
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setExtendUnit("DAYS");
+                  setExtendDays(25);
+                }}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-bold ${
+                  extendUnit === "DAYS" && extendDays === 25
+                    ? "bg-amber-500 text-white border-amber-500"
+                    : "bg-white border-slate-200 text-navy-800"
+                }`}
+              >
+                +25 Hari
+              </button>
               {[
                 { label: "+1 Bulan", val: 1 },
                 { label: "+3 Bulan", val: 3 },
@@ -764,9 +779,12 @@ export function StoreAccountDetailModal({
                 <button
                   key={p.val}
                   type="button"
-                  onClick={() => setExtendMonths(p.val)}
+                  onClick={() => {
+                    setExtendUnit("MONTHS");
+                    setExtendMonths(p.val);
+                  }}
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold ${
-                    extendMonths === p.val
+                    extendUnit === "MONTHS" && extendMonths === p.val
                       ? "bg-emerald-500 text-white border-emerald-500"
                       : "bg-white border-slate-200 text-navy-800"
                   }`}
@@ -777,23 +795,61 @@ export function StoreAccountDetailModal({
               <input
                 type="number"
                 min={1}
-                max={120}
-                value={extendMonths}
-                onChange={(e) =>
-                  setExtendMonths(
-                    Math.min(120, clampPositiveInt(Number(e.target.value), 1))
-                  )
-                }
+                max={extendUnit === "DAYS" ? 365 : 120}
+                value={extendUnit === "DAYS" ? extendDays : extendMonths}
+                onChange={(e) => {
+                  if (extendUnit === "DAYS") {
+                    setExtendDays(
+                      Math.min(365, clampPositiveInt(Number(e.target.value), 1))
+                    );
+                  } else {
+                    setExtendMonths(
+                      Math.min(120, clampPositiveInt(Number(e.target.value), 1))
+                    );
+                  }
+                }}
                 className="w-20 px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold text-xs text-center bg-white"
               />
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white overflow-hidden text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setExtendUnit("DAYS")}
+                  className={`px-2.5 py-1.5 transition ${
+                    extendUnit === "DAYS"
+                      ? "bg-amber-500 text-white"
+                      : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  Hari
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExtendUnit("MONTHS")}
+                  className={`px-2.5 py-1.5 transition ${
+                    extendUnit === "MONTHS"
+                      ? "bg-emerald-500 text-white"
+                      : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  Bulan
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => {
-                  const safeMonths = Math.min(
-                    120,
-                    clampPositiveInt(Number(extendMonths), 1)
-                  );
-                  onExtendAccount(extendTarget.id, safeMonths);
+                  if (extendUnit === "DAYS") {
+                    const safeDays = Math.min(
+                      365,
+                      clampPositiveInt(Number(extendDays), 25)
+                    );
+                    onExtendAccount(extendTarget.id, 0, safeDays);
+                  } else {
+                    const safeMonths = Math.min(
+                      120,
+                      clampPositiveInt(Number(extendMonths), 1)
+                    );
+                    onExtendAccount(extendTarget.id, safeMonths);
+                  }
                   setExtendTarget(null);
                 }}
                 className="px-4 py-1.5 rounded-xl bg-navy-800 hover:bg-emerald-600 text-white text-xs font-bold transition"
