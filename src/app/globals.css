@@ -36,6 +36,24 @@ body {
   background: #94A3B8;
 }
 
+/* Mobile iOS & Android smooth UX utilities */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
 @media print {
   header,
   aside,
