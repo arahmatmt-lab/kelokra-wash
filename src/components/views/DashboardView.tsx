@@ -14,6 +14,9 @@ import {
   PackagePlus,
   Users,
   MessageCircle,
+  Plus,
+  Tag,
+  WashingMachine,
 } from "lucide-react";
 import { Customer, Product, SaleTransaction, UserRole } from "@/types/nextpos";
 import { HOURLY_SALES_CHART } from "@/lib/initial-data";
@@ -151,9 +154,67 @@ export function DashboardView({
           <p className="text-slate-600 text-sm sm:text-base">
             Catat cucian masuk, jadwalkan pengambilan, pantau proses laundry, dan kirim notifikasi WhatsApp otomatis ke pemesan.
           </p>
-          <div className="pt-2 flex flex-wrap items-center gap-3">
+          {/* Tampilan HP (< 640px): 1 Tombol Utama Penuh + 2 Kartu Grid Rapi */}
+          <div className="pt-2 sm:hidden space-y-3">
             {canUsePos && (
               <button
+                type="button"
+                onClick={() => onNavigate("pos")}
+                className="w-full px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-bold text-[15px] shadow-sm transition flex items-center justify-between gap-3"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Plus className="w-5 h-5 stroke-[2.5] shrink-0" />
+                  <span>Transaksi Laundry Baru</span>
+                </span>
+                <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                </span>
+              </button>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate("orders")}
+                className={`${
+                  userRole === "CASHIER" ? "col-span-2" : ""
+                } p-4 rounded-2xl bg-navy-800 hover:bg-navy-900 active:scale-[0.98] text-white text-left transition flex flex-col justify-between gap-4 min-h-[110px] shadow-sm`}
+              >
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <WashingMachine className="w-6 h-6 text-white/95 shrink-0" />
+                  <span className="min-w-[28px] h-7 px-2 rounded-full bg-emerald-400 text-[#0F2933] text-xs font-extrabold inline-flex items-center justify-center">
+                    {ordersInProcess}
+                  </span>
+                </div>
+                <span className="text-sm font-bold leading-snug">
+                  Tracking
+                  <br />
+                  Pesanan
+                </span>
+              </button>
+
+              {userRole !== "CASHIER" && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate("products")}
+                  className="p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] text-navy-800 border border-slate-200 text-left transition flex flex-col justify-between gap-4 min-h-[110px] shadow-xs"
+                >
+                  <Tag className="w-6 h-6 text-emerald-600 shrink-0" />
+                  <span className="text-sm font-bold leading-snug">
+                    Layanan &amp;
+                    <br />
+                    Harga
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Tampilan Tablet & Desktop (>= 640px) */}
+          <div className="pt-2 hidden sm:flex flex-wrap items-center gap-3">
+            {canUsePos && (
+              <button
+                type="button"
                 onClick={() => onNavigate("pos")}
                 className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-sm transition flex items-center gap-2"
               >
@@ -162,17 +223,21 @@ export function DashboardView({
               </button>
             )}
             <button
+              type="button"
               onClick={() => onNavigate("orders")}
-              className="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-900 text-white font-semibold text-sm transition"
+              className="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-900 text-white font-semibold text-sm transition inline-flex items-center gap-2"
             >
-              Tracking Pesanan ({ordersInProcess})
+              <WashingMachine className="w-4 h-4 text-emerald-400" />
+              <span>Tracking Pesanan ({ordersInProcess})</span>
             </button>
             {userRole !== "CASHIER" && (
               <button
+                type="button"
                 onClick={() => onNavigate("products")}
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-navy-800 border border-slate-200 font-semibold text-sm transition"
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-navy-800 border border-slate-200 font-semibold text-sm transition inline-flex items-center gap-2"
               >
-                Layanan &amp; Harga
+                <Tag className="w-4 h-4 text-emerald-600" />
+                <span>Layanan &amp; Harga</span>
               </button>
             )}
           </div>
