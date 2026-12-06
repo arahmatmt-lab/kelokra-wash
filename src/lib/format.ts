@@ -145,9 +145,9 @@ export function buildLaundryWhatsappMessage(
   const itemsText = sale.items
     .map(
       (i) =>
-        `• ${i.productName}: ${i.quantity} ${i.unit || "kg"} x ${formatIDR(
+        `• ${i.productName} (${i.quantity} ${i.unit || "kg"} x ${formatIDR(
           i.unitPrice
-        )} = ${formatIDR(i.subtotal)}`
+        )}) = *${formatIDR(i.subtotal)}*`
     )
     .join("\n");
 
@@ -193,105 +193,116 @@ export function buildLaundryWhatsappMessage(
       .replace(/\{alamat\}/gi, sale.customerAddress || "-");
   }
 
+  const divider = "────────────────────────";
+
   if (type === "ORDER_READY") {
     return [
-      `*NOTIFIKASI CUCIAN SELESAI — ${storeName.toUpperCase()}* 🧺✨`,
-      `----------------------------------------`,
-      `Halo Kak *${sale.customerName}*,`,
-      `Kabar gembira! Cucian Anda dengan No. Nota *${sale.invoiceNumber}* saat ini sudah *SELESAI & SIAP DIAMBIL / DIANTAR*.`,
-      ``,
-      `*Rincian Pesanan:*`,
+      `*PEMBERITAHUAN CUCIAN SELESAI*`,
+      `*${storeName.toUpperCase()}*`,
+      divider,
+      `Yth. Kak *${sale.customerName}*,`,
+      `Pesanan laundry Anda dengan nomor nota *${sale.invoiceNumber}* telah *SELESAI* diproses dan siap diambil / diantar.`,
+      "",
+      `*RINCIAN PESANAN*`,
       itemsText,
-      sale.garmentCount ? `Jumlah Pakaian: *${sale.garmentCount} potong*` : "",
-      sale.perfumeVariant ? `Parfum: *${sale.perfumeVariant}*` : "",
-      ``,
-      `*Total Tagihan:* ${formatIDR(sale.grandTotal)}`,
-      `*Status Pembayaran:* ${paymentStatusLabel}`,
-      `*Metode Pengambilan:* ${deliveryLabel}`,
+      sale.garmentCount ? `Jumlah Pakaian : *${sale.garmentCount} potong*` : null,
+      sale.perfumeVariant ? `Aroma Parfum   : *${sale.perfumeVariant}*` : null,
+      "",
+      `*INFORMASI PEMBAYARAN & PENGAMBILAN*`,
+      `Total Tagihan  : *${formatIDR(sale.grandTotal)}*`,
+      `Status Bayar   : *${paymentStatusLabel}*`,
+      `Pengambilan    : *${deliveryLabel}*`,
       sale.customerAddress && sale.deliveryType !== "AMBIL_SENDIRI"
-        ? `*Alamat Antar:* ${sale.customerAddress}`
-        : "",
-      ``,
-      `Silakan datang ke outlet *${storeName}* dengan menunjukkan pesan ini${
+        ? `Alamat Antar   : ${sale.customerAddress}`
+        : null,
+      divider,
+      `Silakan tunjukkan pesan ini saat pengambilan di outlet *${storeName}*${
         sale.deliveryType !== "AMBIL_SENDIRI"
-          ? " atau kurir kami akan segera mengantarkan ke alamat Anda"
+          ? ", atau kurir kami akan segera menghubungi Anda untuk pengantaran"
           : ""
-      }. Terima kasih! 🙏`,
+      }. Terima kasih.`,
     ]
-      .filter(Boolean)
+      .filter((line): line is string => line !== null)
       .join("\n");
   }
 
   if (type === "STATUS_UPDATE") {
     return [
-      `*UPDATE STATUS LAUNDRY — ${storeName.toUpperCase()}* 🧺`,
-      `----------------------------------------`,
-      `Halo Kak *${sale.customerName}*,`,
-      `Pesanan laundry Anda (*${sale.invoiceNumber}*) saat ini berstatus:`,
-      `👉 *${statusMeta.label.toUpperCase()}*`,
-      ``,
-      `*Estimasi Selesai / Diambil:* ${readyLabel}`,
-      `*Total:* ${formatIDR(sale.grandTotal)} (${paymentStatusLabel})`,
-      ``,
-      `Terima kasih telah mempercayakan cucian Anda di *${storeName}*!`,
+      `*PEMBARUAN STATUS LAUNDRY*`,
+      `*${storeName.toUpperCase()}*`,
+      divider,
+      `Yth. Kak *${sale.customerName}*,`,
+      `Status pesanan laundry Anda (*${sale.invoiceNumber}*) saat ini adalah:`,
+      `*${statusMeta.label.toUpperCase()}*`,
+      "",
+      `Estimasi Selesai : *${readyLabel}*`,
+      `Total Tagihan    : *${formatIDR(sale.grandTotal)}* (${paymentStatusLabel})`,
+      divider,
+      `Terima kasih telah mempercayakan cucian Anda kepada *${storeName}*.`,
     ].join("\n");
   }
 
   if (type === "PAYMENT_REMINDER") {
     return [
-      `*PENGINGAT PENGAMBILAN & PEMBAYARAN — ${storeName.toUpperCase()}* 🧺`,
-      `----------------------------------------`,
-      `Halo Kak *${sale.customerName}*,`,
-      `Mengingatkan untuk pesanan laundry No. Nota *${sale.invoiceNumber}*:`,
-      `• Status Cucian: *${statusMeta.label}*`,
-      `• Jadwal Ambil: *${readyLabel}*`,
-      `• Total Tagihan: *${formatIDR(sale.grandTotal)}*`,
-      `• Sisa Tagihan: *${formatIDR(sale.remainingBalance || 0)}*`,
-      ``,
-      `Mohon konfirmasi untuk pengambilan atau pelunasan. Terima kasih banyak Kak! 🙏`,
+      `*PENGINGAT PENGAMBILAN & PEMBAYARAN*`,
+      `*${storeName.toUpperCase()}*`,
+      divider,
+      `Yth. Kak *${sale.customerName}*,`,
+      `Kami menginformasikan kembali rincian pesanan laundry Anda dengan nomor nota *${sale.invoiceNumber}*:`,
+      "",
+      `• Status Cucian : *${statusMeta.label}*`,
+      `• Jadwal Ambil  : *${readyLabel}*`,
+      `• Total Tagihan : *${formatIDR(sale.grandTotal)}*`,
+      `• Sisa Tagihan  : *${formatIDR(sale.remainingBalance || 0)}*`,
+      divider,
+      `Mohon konfirmasi untuk jadwal pengambilan atau pelunasan tagihan. Terima kasih atas perhatiannya.`,
     ].join("\n");
   }
 
   // Default: ORDER_RECEIVED (Sent immediately from Cashier after creating transaction)
   return [
-    `*NOTA PEMESANAN LAUNDRY — ${storeName.toUpperCase()}* 🧺✨`,
-    `----------------------------------------`,
-    `No. Invoice : *${sale.invoiceNumber}*`,
+    `*NOTA RESMI PEMESANAN LAUNDRY*`,
+    `*${storeName.toUpperCase()}*`,
+    divider,
+    `No. Invoice   : *${sale.invoiceNumber}*`,
     `Tanggal Masuk : ${formatDateTimeLabel(sale.createdAt)}`,
-    `Kasir : ${sale.cashierName}`,
-    ``,
-    `*DATA PEMESAN:*`,
-    `Nama : *${sale.customerName}*`,
-    sale.customerPhone ? `No. HP/WA : ${sale.customerPhone}` : "",
-    `Layanan Ambil : *${deliveryLabel}*`,
-    sale.customerAddress ? `Alamat : ${sale.customerAddress}` : "",
-    ``,
-    `*RINCIAN CUCIAN:*`,
+    `Kasir         : ${sale.cashierName}`,
+    "",
+    `*DATA PELANGGAN*`,
+    `Nama          : *${sale.customerName}*`,
+    sale.customerPhone ? `No. WhatsApp  : ${sale.customerPhone}` : null,
+    `Pengambilan   : *${deliveryLabel}*`,
+    sale.customerAddress ? `Alamat        : ${sale.customerAddress}` : null,
+    "",
+    `*RINCIAN LAYANAN*`,
     itemsText,
-    sale.garmentCount ? `Jumlah Pakaian : ${sale.garmentCount} potong` : "",
-    sale.perfumeVariant ? `Aroma Parfum : ${sale.perfumeVariant}` : "",
+    sale.garmentCount ? `Jumlah Pakaian: ${sale.garmentCount} potong` : null,
+    sale.perfumeVariant ? `Aroma Parfum  : ${sale.perfumeVariant}` : null,
     sale.priority && sale.priority !== "REGULER"
-      ? `Prioritas : *${sale.priority}*`
-      : "",
-    sale.notes ? `Catatan : _${sale.notes}_` : "",
-    ``,
-    `*RINGKASAN BIAYA:*`,
-    `Subtotal : ${formatIDR(sale.subtotal)}`,
-    sale.discountTotal > 0 ? `Diskon : -${formatIDR(sale.discountTotal)}` : "",
+      ? `Prioritas     : *${sale.priority}*`
+      : null,
+    sale.notes ? `Catatan       : _${sale.notes}_` : null,
+    "",
+    `*RINCIAN PEMBAYARAN*`,
+    `Subtotal      : ${formatIDR(sale.subtotal)}`,
+    sale.discountTotal > 0 ? `Diskon        : -${formatIDR(sale.discountTotal)}` : null,
     (sale.deliveryFee || 0) > 0
-      ? `Biaya Antar-Jemput : +${formatIDR(sale.deliveryFee || 0)}`
-      : "",
-    sale.taxTotal > 0 ? `Pajak : +${formatIDR(sale.taxTotal)}` : "",
-    `*TOTAL TAGIHAN : ${formatIDR(sale.grandTotal)}*`,
-    `Status Bayar : *${paymentStatusLabel}*`,
-    ``,
-    `⏰ *ESTIMASI SELESAI / KAPAN DIAMBIL:*`,
-    `👉 *${readyLabel}*`,
-    `Status Saat Ini : *${statusMeta.label}*`,
-    `----------------------------------------`,
-    `${settings.receiptFooter || "Terima kasih telah mempercayakan pakaian Anda di KELOKRA WASH!"}`,
+      ? `Antar-Jemput  : +${formatIDR(sale.deliveryFee || 0)}`
+      : null,
+    sale.taxTotal > 0 ? `Pajak         : +${formatIDR(sale.taxTotal)}` : null,
+    `*Total Tagihan: ${formatIDR(sale.grandTotal)}*`,
+    `Status Bayar  : *${paymentStatusLabel}*`,
+    "",
+    `*ESTIMASI SELESAI / PENGAMBILAN*`,
+    `Jadwal        : *${readyLabel}*`,
+    `Status        : *${statusMeta.label}*`,
+    divider,
+    `${
+      settings.receiptFooter ||
+      "Terima kasih telah mempercayakan pakaian Anda kepada kami. Simpan nota ini sebagai bukti pengambilan yang sah."
+    }`,
   ]
-    .filter(Boolean)
+    .filter((line): line is string => line !== null)
     .join("\n");
 }
 
