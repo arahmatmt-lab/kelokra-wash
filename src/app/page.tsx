@@ -2638,44 +2638,66 @@ export default function KelokraApp() {
             (activeMenu === "orders" ||
               activeMenu === "customers" ||
               activeMenu === "products") && (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-card flex flex-wrap items-center justify-between gap-2">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-2 sm:p-3 shadow-card">
+                <div className="grid grid-cols-3 gap-2 w-full">
                   <button
                     type="button"
                     onClick={() => setActiveMenu("orders")}
-                    className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-2 ${
+                    className={`py-3.5 px-2 sm:py-3 sm:px-4 rounded-2xl sm:rounded-xl min-h-[92px] sm:min-h-0 text-[11px] sm:text-sm font-bold sm:font-extrabold leading-snug text-center transition active:scale-[0.98] flex flex-col sm:flex-row items-center justify-center gap-2 ${
                       activeMenu === "orders"
                         ? "bg-emerald-500 text-white shadow-sm"
-                        : "bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/80"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/80"
                     }`}
                   >
-                    <Clock className="w-4 h-4 shrink-0" />
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={`w-6 h-6 sm:w-4 sm:h-4 shrink-0 ${
+                        activeMenu === "orders" ? "text-white" : "text-slate-400"
+                      }`}
+                    >
+                      <path d="M12 6v6l3 2" />
+                      <path d="M21 12a9 9 0 1 0-9 9" />
+                      <path d="m16 19 2 2 4-4" />
+                    </svg>
                     <span>Pesanan &amp; Tracking</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setActiveMenu("customers")}
-                    className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-2 ${
+                    className={`py-3.5 px-2 sm:py-3 sm:px-4 rounded-2xl sm:rounded-xl min-h-[92px] sm:min-h-0 text-[11px] sm:text-sm font-bold sm:font-extrabold leading-snug text-center transition active:scale-[0.98] flex flex-col sm:flex-row items-center justify-center gap-2 ${
                       activeMenu === "customers"
                         ? "bg-emerald-500 text-white shadow-sm"
-                        : "bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/80"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/80"
                     }`}
                   >
-                    <Users className="w-4 h-4 shrink-0" />
+                    <Users
+                      className={`w-6 h-6 sm:w-4 sm:h-4 shrink-0 ${
+                        activeMenu === "customers" ? "text-white" : "text-slate-400"
+                      }`}
+                    />
                     <span>Pelanggan</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setActiveMenu("products")}
-                    className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-2 ${
+                    className={`py-3.5 px-2 sm:py-3 sm:px-4 rounded-2xl sm:rounded-xl min-h-[92px] sm:min-h-0 text-[11px] sm:text-sm font-bold sm:font-extrabold leading-snug text-center transition active:scale-[0.98] flex flex-col sm:flex-row items-center justify-center gap-2 ${
                       activeMenu === "products"
                         ? "bg-emerald-500 text-white shadow-sm"
-                        : "bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/80"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/80"
                     }`}
                   >
-                    <Package className="w-4 h-4 shrink-0" />
+                    <Tag
+                      className={`w-6 h-6 sm:w-4 sm:h-4 shrink-0 ${
+                        activeMenu === "products" ? "text-white" : "text-slate-400"
+                      }`}
+                    />
                     <span>
                       {currentRole === "CASHIER"
                         ? "Daftar Harga Paket"
