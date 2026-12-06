@@ -608,47 +608,44 @@ export function DashboardView({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
-                  <th className="py-3 px-3">No. Invoice</th>
-                  <th className="py-3 px-3">Pemesan &amp; No. WA</th>
-                  <th className="py-3 px-3">Kapan Diambil</th>
-                  <th className="py-3 px-3">Status Cucian</th>
-                  <th className="py-3 px-3">Total &amp; Bayar</th>
-                  <th className="py-3 px-3">Pengambilan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {sales.slice(0, 6).map((tx) => {
-                  const stMeta = getLaundryStatusMeta(tx.laundryStatus);
-                  return (
-                    <tr key={tx.id} className="hover:bg-slate-50/80">
-                      <td className="py-3 px-3 font-bold text-navy-800 font-mono text-xs">
+          <>
+            {/* Mobile Card List (< 640px) — Rapi tanpa teks terpotong/bertumpuk */}
+            <div className="sm:hidden space-y-3">
+              {sales.slice(0, 6).map((tx) => {
+                const stMeta = getLaundryStatusMeta(tx.laundryStatus);
+                const deliveryLabel =
+                  tx.deliveryType === "DELIVERY"
+                    ? "Layanan Antar"
+                    : tx.deliveryType === "PICKUP_DELIVERY"
+                    ? "Layanan Jemput"
+                    : "Ambil di Outlet";
+                return (
+                  <div
+                    key={tx.id}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2">
+                      <span className="font-bold text-navy-800 font-mono text-xs whitespace-nowrap">
                         {tx.invoiceNumber}
-                      </td>
-                      <td className="py-3 px-3">
-                        <p className="font-extrabold text-navy-800 text-xs">
+                      </span>
+                      <span
+                        className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${stMeta.badgeClass}`}
+                      >
+                        {stMeta.label}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-navy-800 truncate">
                           {tx.customerName}
                         </p>
                         <p className="text-[11px] text-emerald-700 font-semibold">
                           {tx.customerPhone || "-"}
                         </p>
-                      </td>
-                      <td className="py-3 px-3 text-xs font-bold text-navy-800">
-                        {tx.estimatedReadyLabel ||
-                          formatDateTimeLabel(tx.estimatedReadyAt)}
-                      </td>
-                      <td className="py-3 px-3">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-xs font-extrabold border ${stMeta.badgeClass}`}
-                        >
-                          {stMeta.label}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3">
-                        <p className="font-extrabold text-navy-800 text-xs">
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-extrabold text-navy-800">
                           {formatIDR(tx.grandTotal)}
                         </p>
                         <p
@@ -663,20 +660,94 @@ export function DashboardView({
                             ? `(Sisa ${formatIDR(tx.remainingBalance || 0)})`
                             : `(${tx.paymentMethod})`}
                         </p>
-                      </td>
-                      <td className="py-3 px-3 text-xs text-slate-600">
-                        {tx.deliveryType === "DELIVERY"
-                          ? "Layanan Antar"
-                          : tx.deliveryType === "PICKUP_DELIVERY"
-                          ? "Layanan Jemput"
-                          : "Ambil di Outlet"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
+                      <span className="font-semibold text-navy-800">
+                        {tx.estimatedReadyLabel ||
+                          formatDateTimeLabel(tx.estimatedReadyAt)}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-semibold">
+                        {deliveryLabel}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop & Tablet Table (>= 640px) */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase whitespace-nowrap">
+                    <th className="py-3 px-3">No. Invoice</th>
+                    <th className="py-3 px-3">Pemesan &amp; No. WA</th>
+                    <th className="py-3 px-3">Kapan Diambil</th>
+                    <th className="py-3 px-3">Status Cucian</th>
+                    <th className="py-3 px-3">Total &amp; Bayar</th>
+                    <th className="py-3 px-3">Pengambilan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {sales.slice(0, 6).map((tx) => {
+                    const stMeta = getLaundryStatusMeta(tx.laundryStatus);
+                    return (
+                      <tr key={tx.id} className="hover:bg-slate-50/80">
+                        <td className="py-3 px-3 font-bold text-navy-800 font-mono text-xs whitespace-nowrap">
+                          {tx.invoiceNumber}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <p className="font-extrabold text-navy-800 text-xs">
+                            {tx.customerName}
+                          </p>
+                          <p className="text-[11px] text-emerald-700 font-semibold">
+                            {tx.customerPhone || "-"}
+                          </p>
+                        </td>
+                        <td className="py-3 px-3 text-xs font-bold text-navy-800 whitespace-nowrap">
+                          {tx.estimatedReadyLabel ||
+                            formatDateTimeLabel(tx.estimatedReadyAt)}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center whitespace-nowrap px-3 py-1 rounded-full text-xs font-extrabold border ${stMeta.badgeClass}`}
+                          >
+                            {stMeta.label}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <p className="font-extrabold text-navy-800 text-xs">
+                            {formatIDR(tx.grandTotal)}
+                          </p>
+                          <p
+                            className={`text-[10px] font-bold ${
+                              (tx.remainingBalance || 0) > 0
+                                ? "text-rose-600"
+                                : "text-emerald-600"
+                            }`}
+                          >
+                            {tx.paymentStatus || "LUNAS"}{" "}
+                            {(tx.remainingBalance || 0) > 0
+                              ? `(Sisa ${formatIDR(tx.remainingBalance || 0)})`
+                              : `(${tx.paymentMethod})`}
+                          </p>
+                        </td>
+                        <td className="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">
+                          {tx.deliveryType === "DELIVERY"
+                            ? "Layanan Antar"
+                            : tx.deliveryType === "PICKUP_DELIVERY"
+                            ? "Layanan Jemput"
+                            : "Ambil di Outlet"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

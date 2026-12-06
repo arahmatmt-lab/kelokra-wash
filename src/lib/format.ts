@@ -115,7 +115,7 @@ export function getLaundryStatusMeta(status?: LaundryOrderStatus): {
       return {
         label: "Sudah Diambil (Selesai)",
         shortLabel: "Selesai",
-        badgeClass: "bg-navy-800 text-white border-navy-800",
+        badgeClass: "bg-emerald-600 text-white border-emerald-600",
         stepIndex: 5,
       };
     default:
